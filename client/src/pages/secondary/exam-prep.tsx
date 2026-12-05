@@ -22,6 +22,23 @@ import {
 } from "@/lib/secondaryApi";
 import { secondaryKeys, stampExamReceived, useExamCatalog, useExamHistory } from "@/lib/secondaryQueries";
 import { Chip, ChoiceRow, relativeDay, Step } from "./practice";
+import SpotlightTour, { type TourStop } from "@/components/story/SpotlightTour";
+
+/** First visit only: what this page is for, in Techcess's words. */
+const EXAM_PREP_TOUR: TourStop[] = [
+    {
+        target: "exam-board",
+        text: "This is your exam gym. Pick JAMB or WAEC. Every question is written fresh for you in the style of the real paper, so you can't just memorise answers.",
+    },
+    {
+        target: "exam-subjects",
+        text: "Then a subject and its topics. Exam mix weights the topics the way the real paper does.",
+    },
+    {
+        target: "exam-start",
+        text: "Try your first set untimed. You'll see each answer as you go, and you can ask me to explain any question using the answer you picked.",
+    },
+];
 
 export const EXAM_PHRASES = [
     "Setting your paper…",
@@ -188,6 +205,8 @@ function ExamSetup({ accessToken }: { accessToken: string }) {
                 <p className="text-muted-foreground">JAMB and WAEC practice. New questions every time, written in the style of the real paper.</p>
             </header>
 
+            <SpotlightTour id="exam-prep" stops={EXAM_PREP_TOUR} />
+
             {unfinished && (
                 <button
                     onClick={() => navigate(`/secondary/exam-prep/quiz/${unfinished.id}`)}
@@ -205,7 +224,7 @@ function ExamSetup({ accessToken }: { accessToken: string }) {
 
             <section className="glass-panel rounded-3xl p-5 md:p-8 space-y-7" aria-label="Set up an exam set">
                 <Step number={1} title="Choose your exam" done={!!board} active>
-                    <div className="inline-flex glass-chip rounded-full p-1" role="tablist" aria-label="Exam board">
+                    <div className="inline-flex glass-chip rounded-full p-1" role="tablist" aria-label="Exam board" data-tour="exam-board">
                         {BOARDS.map((b) => (
                             <button
                                 key={b}
@@ -223,7 +242,7 @@ function ExamSetup({ accessToken }: { accessToken: string }) {
                     </div>
                 </Step>
 
-                <Step number={2} title="Choose a subject" hint={board ? undefined : "Pick JAMB or WAEC first."} done={!!subj} active={!!board}>
+                <Step number={2} title="Choose a subject" hint={board ? undefined : "Pick JAMB or WAEC first."} done={!!subj} active={!!board} tour="exam-subjects">
                     {boardSubjects.length === 0 ? (
                         <p className="text-sm text-muted-foreground">Subjects for {board} are on the way.</p>
                     ) : (
@@ -362,7 +381,7 @@ function ExamSetup({ accessToken }: { accessToken: string }) {
 
                 {startError != null && <StartError error={startError} onUpgrade={() => navigate("/upgrade")} />}
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border" data-tour="exam-start">
                     <button
                         onClick={start}
                         disabled={!ready || (!paid && freeLeft <= 0)}

@@ -7,7 +7,36 @@ import PendingMessages from "@/components/chat/PendingMessages";
 import TypingIndicator from "@/components/chat/TypingIndicator";
 import MarkdownLatex from "@/components/ui/markdown-latex";
 import { useSendQueue } from "@/hooks/use-send-queue";
+import { useLocation } from "wouter";
 import { SecondaryApiError, type MiniTutorChat, type NamedStreamHandlers, type SecondaryMessage } from "@/lib/secondaryApi";
+
+type Blocked = { text: string; upgrade?: boolean };
+
+/**
+ * Refusals that no retry will fix (the server's access gates). These used to
+ * surface as "Couldn't load your conversation" with a text box under it that
+ * failed the same way on every send. Now the sheet says why and, where it
+ * helps, where to go. Anything else (network, a busy model) stays a normal,
+ * retryable error.
+ */
+function blockedFor(err: unknown): Blocked | null {
+    if (!(err instanceof SecondaryApiError)) return null;
+    switch (err.reason ?? (err.status === 402 ? "subscription_required" : null)) {
+        case "subscription_required":
+            return { text: "The tutor on this set is part of the paid plan, and your plan isn't active right now.", upgrade: true };
+        case "finish_first":
+            return { text: "The tutor opens once you finish this timed set, so it can't hand you answers mid-exam." };
+        case "answer_first":
+            return { text: "Answer this question first, then your tutor will explain it." };
+        case "reveal_first":
+            return { text: "Show the solution first, then your tutor will take you through it." };
+        case "not_ready":
+        case "question_not_found":
+            return { text: "This question isn't available to discuss." };
+        default:
+            return null;
+    }
+}
 
 /**
  * The tutor on one question, as a bottom sheet: the practice quiz's "Ask
@@ -45,6 +74,8 @@ export default function MiniTutorSheet({
     const [sending, setSending] = useState(false);
     const [streaming, setStreaming] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [blocked, setBlocked] = useState<Blocked | null>(null);
+    const [, navigate] = useLocation();
     const endRef = useRef<HTMLDivElement>(null);
     // Synchronous twin of `sending` — the queue calls send() again before React
     // has re-rendered, so the state would still read true in that closure.
@@ -64,6 +95,7 @@ export default function MiniTutorSheet({
     useEffect(() => {
         setMessages(null);
         setError(null);
+        setBlocked(null);
         setSending(false);
         setStreaming(null);
         inFlight.current = false;
@@ -104,6 +136,12 @@ export default function MiniTutorSheet({
                 }
             } catch (err) {
                 if (!current()) return;
+                const block = blockedFor(err);
+                if (block) {
+                    setMessages([]);
+                    setBlocked(block);
+                    return;
+                }
                 // Another tab opened it first (or is opening it right now) —
                 // show what's saved rather than an error.
                 const reason = err instanceof SecondaryApiError ? err.reason : null;
@@ -156,6 +194,11 @@ export default function MiniTutorSheet({
             // The server removes an unanswered message; the queue keeps a copy
             // with a Retry button.
             setMessages((m) => (m ?? []).slice(0, -1));
+            const block = blockedFor(err);
+            if (block) {
+                setBlocked(block);
+                return false;
+            }
             const e = err instanceof SecondaryApiError ? err : null;
             setError(
                 e?.reason === "busy"
@@ -206,16 +249,34 @@ export default function MiniTutorSheet({
                         [VIZ:N] numbers, not yet the server's. */}
                     {streaming ? <ChatBubble role="assistant" content={streaming} /> : sending && <TypingIndicator />}
                     <PendingMessages pending={queue.pending} onRetry={queue.retry} onDismiss={queue.dismiss} />
-                    {error && (
+                    {error && !blocked && (
                         <div role="alert" className="text-sm text-red-700 dark:text-red-400 text-center">
                             {error}
+                        </div>
+                    )}
+                    {blocked && (
+                        <div role="status" className="mx-auto max-w-sm rounded-2xl border border-border bg-card p-5 text-center space-y-4">
+                            <p className="text-sm leading-relaxed">{blocked.text}</p>
+                            {blocked.upgrade && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        onOpenChange(false);
+                                        navigate("/upgrade");
+                                    }}
+                                    className="min-h-[44px] px-5 rounded-full bg-primary text-primary-foreground text-sm font-semibold"
+                                >
+                                    See plans
+                                </button>
+                            )}
                         </div>
                     )}
                     <div ref={endRef} />
                 </div>
                 {/* Only loading / the opening turn disables the input; a
-                    streaming reply queues the next message instead. */}
-                <ChatInput onSend={queue.enqueue} disabled={messages === null} />
+                    streaming reply queues the next message instead. A refusal
+                    no retry can fix removes it: typing would only fail again. */}
+                {!blocked && <ChatInput onSend={queue.enqueue} disabled={messages === null} />}
             </SheetContent>
         </Sheet>
     );

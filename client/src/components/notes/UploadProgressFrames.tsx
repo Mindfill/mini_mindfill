@@ -1,5 +1,40 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { MotionConfig, motion } from "framer-motion";
+import TechcessBot from "@/components/brand/TechcessBot";
+
+/** A page being read: lines of text, a scan beam sweeping down, the mascot
+ *  watching it (storyboard Uni Act 2). Decorative; the phrase says the same. */
+function ReadingPage() {
+    return (
+        <div className="relative w-[132px] h-[112px]" aria-hidden="true">
+            <motion.div
+                className="absolute left-0 top-0 w-[88px] h-[108px] rounded-lg border border-border bg-card overflow-hidden"
+                initial={{ rotate: -4, y: 8, opacity: 0 }}
+                animate={{ rotate: -4, y: 0, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 260, damping: 20 }}
+            >
+                <div className="p-2.5 space-y-[7px]">
+                    {[80, 64, 72, 50, 76, 60, 68, 44].map((w, i) => (
+                        <div key={i} className="h-[4px] rounded-full bg-muted-foreground/25" style={{ width: `${w}%` }} />
+                    ))}
+                </div>
+                <motion.div
+                    className="absolute inset-x-0 h-6 bg-gradient-to-b from-transparent via-primary/35 to-transparent"
+                    animate={{ top: ["-24px", "108px"] }}
+                    transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut", repeatDelay: 0.2 }}
+                />
+            </motion.div>
+            <motion.div
+                className="absolute right-0 bottom-0"
+                initial={{ x: 30, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 300, damping: 18, delay: 0.25 }}
+            >
+                <TechcessBot mood="thinking" size={56} headOnly />
+            </motion.div>
+        </div>
+    );
+}
 
 /**
  * What the student watches while a note uploads and is parsed (~20–40s).
@@ -84,10 +119,9 @@ export default function UploadProgressFrames() {
     const pct = Math.round(95 * (1 - Math.exp(-elapsed / 17)));
 
     return (
+        <MotionConfig reducedMotion="user">
         <div className="w-full flex flex-col items-center justify-center py-6 text-center space-y-5">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
-                <Loader2 className="w-8 h-8 text-primary animate-spin" />
-            </div>
+            <ReadingPage />
 
             {/* Keyed so each phrase fades in fresh. Fixed height: no layout jump. */}
             <div className="h-7 w-full flex items-center justify-center" aria-live="polite">
@@ -108,5 +142,6 @@ export default function UploadProgressFrames() {
 
             <p className="text-muted-foreground/80 text-xs">Usually 20–40 seconds. You can keep this open.</p>
         </div>
+        </MotionConfig>
     );
 }

@@ -1023,12 +1023,25 @@ export async function generateNoteQuiz(
     noteId: string,
     selectedSections: number[],
     accessToken: string,
-    quizType: "objective" | "theory" = "objective"
+    quizType: "objective" | "theory" = "objective",
+    /** Flashcards marked "Not yet": the quiz leans toward them (max 20, server-checked). */
+    focusCards: { question: string; answer: string }[] = []
 ): Promise<QuizResponse> {
     const res = await fetch(`${BACKEND_URL}/notes/${noteId}/quiz`, {
         method: "POST",
         headers: authHeaders(accessToken, true),
-        body: JSON.stringify({ selected_sections: selectedSections, quiz_type: quizType }),
+        body: JSON.stringify({
+            selected_sections: selectedSections,
+            quiz_type: quizType,
+            ...(focusCards.length
+                ? {
+                      focus_cards: focusCards.slice(0, 20).map((c) => ({
+                          question: c.question.slice(0, 1500),
+                          answer: c.answer.slice(0, 3000),
+                      })),
+                  }
+                : {}),
+        }),
     });
 
     if (res.status === 402) throw new OutOfCreditsError();

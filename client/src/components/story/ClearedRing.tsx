@@ -21,7 +21,8 @@ export default function ClearedRing({ size = 150 }: { size?: number }) {
                     className="absolute left-1/2 top-1/2 w-2 h-2 -ml-1 -mt-1 rounded-[2px]"
                     style={{ background: s.colour }}
                     initial={{ x: 0, y: 0, scale: 0.4, opacity: 0 }}
-                    animate={{ x: s.x, y: s.y, scale: 1, opacity: [0, 1, 0] }}
+                    // Burst distance scales with the ring (designed at 150px).
+                    animate={{ x: (s.x * size) / 150, y: (s.y * size) / 150, scale: size < 80 ? 0.7 : 1, opacity: [0, 1, 0] }}
                     transition={{ duration: 0.9, ease: "easeOut", delay: s.delay }}
                 />
             ))}

@@ -28,6 +28,23 @@ import {
     usePracticeHistory,
     useSubjects,
 } from "@/lib/secondaryQueries";
+import SpotlightTour, { type TourStop } from "@/components/story/SpotlightTour";
+
+/** First visit only: what this page is for, in Techcess's words. */
+const PRACTICE_TOUR: TourStop[] = [
+    {
+        target: "practice-class",
+        text: "Practice is where you lock in what you've learned. Every class is open to you, not just your own.",
+    },
+    {
+        target: "practice-subjects",
+        text: "Pick a subject, then the chapters you want to drill. You can narrow a chapter down to specific sections too.",
+    },
+    {
+        target: "practice-start",
+        text: "Every quiz is brand-new questions. Untimed shows each answer and its working as you go. Switch on Timed when you want exam pressure.",
+    },
+];
 
 const LENGTHS: PracticeLength[] = [10, 20, 30];
 const DIFFICULTIES: PracticeDifficultyChoice[] = ["mixed", "foundational", "standard", "extended"];
@@ -186,6 +203,8 @@ function PracticeSetup({ accessToken }: { accessToken: string }) {
                 <p className="text-muted-foreground">Build a quiz in four steps. Every quiz is new questions.</p>
             </header>
 
+            <SpotlightTour id="practice" stops={PRACTICE_TOUR} />
+
             {unfinished && (
                 <button
                     onClick={() => navigate(`/secondary/practice/${unfinished.id}`)}
@@ -203,7 +222,7 @@ function PracticeSetup({ accessToken }: { accessToken: string }) {
 
             <section className="glass-panel rounded-3xl p-5 md:p-8 space-y-7" aria-label="Set up a quiz">
                 <Step number={1} title="Choose your class" done={!!activeClass} active>
-                    <div className="inline-flex glass-chip rounded-full p-1" role="tablist" aria-label="Class">
+                    <div className="inline-flex glass-chip rounded-full p-1" role="tablist" aria-label="Class" data-tour="practice-class">
                         {CLASS_LEVELS.map((level) => (
                             <button
                                 key={level}
@@ -226,6 +245,7 @@ function PracticeSetup({ accessToken }: { accessToken: string }) {
                     title={activeClass ? `Choose a ${activeClass} subject` : "Choose a subject"}
                     done={!!subjectId}
                     active={!!activeClass}
+                    tour="practice-subjects"
                 >
                     {subjectList.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
@@ -327,7 +347,7 @@ function PracticeSetup({ accessToken }: { accessToken: string }) {
 
                 {startError != null && <StartError error={startError} onUpgrade={() => navigate("/upgrade")} />}
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border" data-tour="practice-start">
                     <button
                         onClick={start}
                         disabled={!subjectId || !chaptersDone}
@@ -371,6 +391,7 @@ export function Step({
     done,
     active,
     last = false,
+    tour,
     children,
 }: {
     number: number;
@@ -379,10 +400,12 @@ export function Step({
     done: boolean;
     active: boolean;
     last?: boolean;
+    /** Spotlight-tour target name (see SpotlightTour). */
+    tour?: string;
     children?: ReactNode;
 }) {
     return (
-        <div className={`relative flex gap-4 ${active ? "" : "opacity-50"}`} aria-disabled={!active}>
+        <div className={`relative flex gap-4 ${active ? "" : "opacity-50"}`} aria-disabled={!active} data-tour={tour}>
             <div className="flex flex-col items-center shrink-0">
                 <span
                     className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold border ${

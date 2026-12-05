@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "wouter";
-import { ArrowLeft, ArrowRight, BookOpen, CheckCircle, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle, Layers, RotateCcw } from "lucide-react";
+import { MotionConfig, motion } from "framer-motion";
+import ClearedRing from "@/components/story/ClearedRing";
+import { POP_SPRING } from "@/components/story/Narrator";
 import { useAuth } from "@/hooks/use-auth";
 import { useActivityHeartbeat } from "@/hooks/use-activity-heartbeat";
 import { useCredits } from "@/hooks/use-credits";
@@ -411,6 +414,7 @@ export default function NoteLesson() {
                             next={completion ? completion.next : nextSection}
                             onNext={(idx) => navigate(`/notes/${noteId}/sections/${idx}`)}
                             onBoard={() => navigate(`/notes/${noteId}`)}
+                            onCards={() => navigate(`/notes/${noteId}?tab=cards`)}
                         />
                     )}
                     {/* Shown alongside SectionDone once covered: where to go next AND
@@ -498,24 +502,55 @@ function SectionDone({
     next,
     onNext,
     onBoard,
+    onCards,
 }: {
     justCompleted: boolean;
     noteComplete: boolean;
     next: number | null;
     onNext: (idx: number) => void;
     onBoard: () => void;
+    onCards: () => void;
 }) {
     return (
+        <MotionConfig reducedMotion="user">
         <div className="space-y-2.5">
-            <p className="flex items-center gap-2 text-sm font-medium">
-                <CheckCircle className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                {noteComplete
-                    ? "That's every section of this note done."
-                    : justCompleted
-                      ? "Section complete."
-                      : "You've completed this section."}
-            </p>
+            {justCompleted ? (
+                // The moment it happens (uni Act 2): the ring draws, Techcess says so.
+                <div className="flex items-center gap-3" role="status">
+                    <div className="shrink-0">
+                        <ClearedRing size={44} />
+                    </div>
+                    <motion.p
+                        className="text-sm leading-snug"
+                        initial={{ opacity: 0, x: -8 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ ...POP_SPRING, delay: 1.2 }}
+                    >
+                        <span className="font-semibold">{noteComplete ? "That's the whole note." : "Lesson done."}</span>{" "}
+                        <span className="text-muted-foreground">
+                            {noteComplete
+                                ? "Test yourself: flashcards first, then I'll quiz you on what you miss."
+                                : next !== null
+                                  ? "On to the next one?"
+                                  : "Pick another section from the board."}
+                        </span>
+                    </motion.p>
+                </div>
+            ) : (
+                <p className="flex items-center gap-2 text-sm font-medium">
+                    <CheckCircle className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                    {noteComplete ? "That's every section of this note done." : "You've completed this section."}
+                </p>
+            )}
             <div className="flex flex-wrap gap-2">
+                {noteComplete && (
+                    <button
+                        onClick={onCards}
+                        className="min-h-[44px] px-5 rounded-full bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-1.5"
+                    >
+                        <Layers className="w-4 h-4" /> Flashcards
+                    </button>
+                )}
                 {next !== null && (
                     <button
                         onClick={() => onNext(next)}
@@ -529,5 +564,6 @@ function SectionDone({
                 </button>
             </div>
         </div>
+        </MotionConfig>
     );
 }
