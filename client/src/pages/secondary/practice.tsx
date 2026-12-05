@@ -364,7 +364,7 @@ function PracticeSetup({ accessToken }: { accessToken: string }) {
 
 /** One numbered step. Upcoming steps stay visible but dimmed, with a line
  *  saying what unlocks them, so the student can see the whole path. */
-function Step({
+export function Step({
     number,
     title,
     hint,
@@ -412,7 +412,7 @@ function Step({
     );
 }
 
-function ChoiceRow({ label, children }: { label: string; children: ReactNode }) {
+export function ChoiceRow({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div className="space-y-2">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{label}</p>
@@ -423,7 +423,7 @@ function ChoiceRow({ label, children }: { label: string; children: ReactNode }) 
     );
 }
 
-function Chip({ selected, onClick, wide = false, children }: { selected: boolean; onClick: () => void; wide?: boolean; children: ReactNode }) {
+export function Chip({ selected, onClick, wide = false, children }: { selected: boolean; onClick: () => void; wide?: boolean; children: ReactNode }) {
     return (
         <button
             role="radio"
@@ -697,7 +697,7 @@ function StartError({ error, onUpgrade }: { error: unknown; onUpgrade: () => voi
     );
 }
 
-function relativeDay(iso: string | null): string {
+export function relativeDay(iso: string | null): string {
     if (!iso) return "";
     const days = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
     if (days <= 0) return "Today";

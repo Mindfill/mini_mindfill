@@ -752,3 +752,235 @@ export async function streamPracticeExplain(
     }
     return finalReply(text, events);
 }
+
+// ── Exam Prep (JAMB / WAEC) ────────────────────────────────────────────────
+// Questions are written live (or served from the shared bank) after the set
+// is created, so a new set arrives with most slots still "pending" /
+// "generating" and the runner polls GET until they are ready.
+
+export type ExamBoard = "JAMB" | "WAEC";
+export type ExamPaper = "OBJ" | "PAPER1" | "PAPER2";
+export type ExamFormat = "mcq" | "theory_short" | "theory_long";
+export type ExamTheoryFormat = "theory_short" | "theory_long" | "theory_mixed";
+export type ExamItemState = "pending" | "generating" | "ready" | "failed";
+
+export const EXAM_PAPER_LABEL: Record<ExamPaper, string> = {
+    OBJ: "UTME objective",
+    PAPER1: "Paper 1 · Objective",
+    PAPER2: "Paper 2 · Theory",
+};
+
+export const EXAM_THEORY_FORMAT_LABEL: Record<ExamTheoryFormat, string> = {
+    theory_short: "Section A · Short",
+    theory_long: "Section B · Long",
+    theory_mixed: "Both sections",
+};
+
+export interface ExamCatalogTopic {
+    id: string;
+    name: string;
+    block: string | null;
+    exam_mix_weight: number;
+}
+
+export interface ExamCatalogSubject {
+    subject: string;
+    display_name: string;
+    boards: Partial<Record<ExamBoard, Partial<Record<ExamPaper, ExamCatalogTopic[]>>>>;
+    /** Free (bank-only) questions left in this subject; 0 for subscribers. */
+    free_questions_left: number;
+}
+
+export interface ExamCatalog {
+    paid: boolean;
+    subjects: ExamCatalogSubject[];
+    question_counts: number[];
+    time_limit_minutes: { min: number; max: number };
+}
+
+export interface ExamFigure {
+    url: string;
+    alt: string;
+    width: number | null;
+    height: number | null;
+}
+
+export interface ExamQuestionView {
+    id: string;
+    format: ExamFormat;
+    topic_id: string;
+    difficulty: PracticeDifficulty;
+    stem: string;
+    figure: ExamFigure | null;
+    options?: { letter: string; text: string }[];
+    parts?: { label: string; prompt: string; marks: number }[];
+    total_marks?: number | null;
+}
+
+export interface ExamSchemePoint {
+    point: string;
+    marks: number;
+    kind: string | null;
+    required: boolean | null;
+    alternatives: string[];
+}
+
+export interface ExamPartReveal {
+    label: string;
+    marks: number;
+    solution_steps: string[];
+    expected_answer: string | null;
+    any_n: number | null;
+    scheme: ExamSchemePoint[];
+}
+
+export type ExamTicks = Record<string, number[]>;
+
+/** MCQ: `given` once answered; the key and working once allowed (untimed, or
+ *  after finishing). Theory: `revealed`, then the solution + scheme. */
+export interface ExamAnswerState {
+    given?: string | null;
+    correct?: boolean;
+    answer?: string;
+    final_answer?: string | null;
+    solution_steps?: string[];
+    why_wrong?: Record<string, string>;
+    revealed?: boolean;
+    parts?: ExamPartReveal[];
+    total_marks?: number | null;
+    self_marks?: ExamTicks | null;
+    marks_scored?: number | null;
+}
+
+export interface ExamItem {
+    position: number;
+    topic_id: string;
+    topic_name: string;
+    format: ExamFormat;
+    difficulty: PracticeDifficulty;
+    state: ExamItemState;
+    /** Only on failed slots: "generation_failed" | "bank_empty" | "daily_limit" | "quiz_finished". */
+    fail_reason?: string | null;
+    question: ExamQuestionView | null;
+    answer_state: ExamAnswerState | null;
+    seconds_on_screen: number;
+}
+
+export interface ExamTopicScore {
+    topic_id: string;
+    topic_name: string;
+    correct: number;
+    total: number;
+}
+
+export interface ExamResult {
+    question_count: number;
+    correct_count?: number;
+    answered_count?: number;
+    by_topic?: ExamTopicScore[];
+    marks_scored?: number;
+    marks_available?: number;
+    marked_count?: number;
+    finished_late: boolean;
+    finished_at: string | null;
+}
+
+export interface ExamQuiz {
+    id: string;
+    subject: string;
+    board: ExamBoard;
+    paper: ExamPaper;
+    format: ExamFormat | ExamTheoryFormat;
+    topic_ids: string[];
+    exam_mix: boolean;
+    difficulty: PracticeDifficultyChoice;
+    question_count: number;
+    timed: boolean;
+    time_limit_seconds: number | null;
+    free: boolean;
+    status: "in_progress" | "finished";
+    started_at: string;
+    server_now: string;
+    /** Time on screen so far (server's count, at server_now). */
+    seconds_used: number;
+    ready_count: number;
+    items: ExamItem[];
+    result: ExamResult | null;
+    /** Set on arrival (Date.now()), to line the clocks up. */
+    received_at?: number;
+}
+
+export interface CreateExamQuizInput {
+    subject: string;
+    board: ExamBoard;
+    paper: ExamPaper;
+    theory_format?: ExamTheoryFormat;
+    topic_ids: string[];
+    exam_mix: boolean;
+    question_count: number;
+    difficulty: PracticeDifficultyChoice;
+    timed: boolean;
+    time_limit_minutes?: number;
+}
+
+export interface ExamHistoryItem {
+    id: string;
+    subject: string;
+    subject_name: string;
+    board: ExamBoard;
+    paper: ExamPaper;
+    format: ExamFormat | ExamTheoryFormat;
+    question_count: number;
+    difficulty: PracticeDifficultyChoice;
+    timed: boolean;
+    status: "in_progress" | "finished";
+    correct_count: number | null;
+    marks_scored: number | null;
+    marks_available: number | null;
+    started_at: string;
+    finished_at: string | null;
+}
+
+export interface ExamAnswerResponse {
+    position: number;
+    recorded: boolean;
+    given?: string;
+    correct?: boolean;
+    answer?: string;
+    final_answer?: string | null;
+    solution_steps?: string[];
+    why_wrong?: Record<string, string>;
+}
+
+const examPath = (quizId: string, rest = "") => `/secondary/exam-prep/quizzes/${encodeURIComponent(quizId)}${rest}`;
+
+export const fetchExamCatalog = (t: string) =>
+    getJson<ExamCatalog>("/secondary/exam-prep/catalog", t, "Couldn't load Exam Prep");
+
+export const createExamQuiz = (input: CreateExamQuizInput, t: string) =>
+    postJson<ExamQuiz>("/secondary/exam-prep/quizzes", input, t, "Couldn't start your set");
+
+export const fetchExamQuiz = (quizId: string, t: string) => getJson<ExamQuiz>(examPath(quizId), t, "Couldn't load your set");
+
+/** The runner is now showing this question: its clock starts (first view only). */
+export const viewExamQuestion = (quizId: string, position: number, t: string) =>
+    postJson<{ recorded: boolean }>(examPath(quizId, "/view"), { position }, t, "Couldn't reach the server");
+
+export const answerExamQuestion = (quizId: string, position: number, letter: string, t: string) =>
+    postJson<ExamAnswerResponse>(examPath(quizId, "/answer"), { position, letter }, t, "Couldn't save your answer");
+
+export const revealExamSolution = (quizId: string, position: number, t: string) =>
+    postJson<{ position: number; parts: ExamPartReveal[]; total_marks: number | null; self_marks: ExamTicks | null }>(
+        examPath(quizId, "/reveal"), { position }, t, "Couldn't load the solution",
+    );
+
+export const selfMarkExamQuestion = (quizId: string, position: number, ticks: ExamTicks, t: string) =>
+    postJson<{ position: number; marks_scored: number; total_marks: number | null; self_marks: ExamTicks }>(
+        examPath(quizId, "/self-mark"), { position, ticks }, t, "Couldn't save your marks",
+    );
+
+export const finishExamQuiz = (quizId: string, t: string) =>
+    postJson<ExamQuiz>(examPath(quizId, "/finish"), null, t, "Couldn't mark your set");
+
+export const fetchExamHistory = (t: string) =>
+    getJson<{ quizzes: ExamHistoryItem[] }>("/secondary/exam-prep/history", t, "Couldn't load your sets");
