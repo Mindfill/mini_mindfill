@@ -984,3 +984,33 @@ export const finishExamQuiz = (quizId: string, t: string) =>
 
 export const fetchExamHistory = (t: string) =>
     getJson<{ quizzes: ExamHistoryItem[] }>("/secondary/exam-prep/history", t, "Couldn't load your sets");
+
+/** The saved "Explain" conversation about the question in one slot (per
+ *  student per question). Empty = ask for the opening. Opens once the
+ *  question is answered (MCQ) or its solution shown (theory); timed sets
+ *  only after finishing (403 finish_first). */
+export const fetchExamChat = (quizId: string, position: number, t: string) =>
+    getJson<MiniTutorChat>(examPath(quizId, `/chat?position=${position}`), t, "Couldn't load your conversation");
+
+/** One "Explain" turn; the server saves both sides. `null` = the tutor's
+ *  opening (only on an empty conversation). Resolves to the saved reply,
+ *  with server-numbered [VIZ:N] tokens. */
+export async function streamExamExplain(
+    quizId: string,
+    position: number,
+    message: string | null,
+    accessToken: string,
+    handlers: NamedStreamHandlers = {},
+): Promise<string> {
+    const res = await fetch(`${BACKEND_URL}${examPath(quizId, "/explain")}`, {
+        method: "POST",
+        headers: authHeaders(accessToken, true),
+        body: JSON.stringify({ position, message }),
+    });
+    if (!res.ok) throw await toError(res, "Your tutor couldn't respond just now");
+    const { text, events } = await readNamedSSE(res, handlers);
+    if (!("done" in events)) {
+        throw new SecondaryApiError(200, "The connection dropped before your tutor finished. Please try again.", "stream_incomplete");
+    }
+    return finalReply(text, events);
+}

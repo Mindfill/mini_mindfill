@@ -3,23 +3,26 @@ import { useLocation, useParams } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import SecondaryShell, { AccessErrorState, PageLoader } from "@/components/secondary/SecondaryShell";
 import DiagnosticPreparing from "@/components/secondary/DiagnosticPreparing";
+import MiniTutorSheet from "@/components/secondary/MiniTutorSheet";
 import MarkdownLatex from "@/components/ui/markdown-latex";
 import OptionChoices from "@/components/quiz/OptionChoices";
 import CorrectAnswerBurst from "@/components/quiz/CorrectAnswerBurst";
 import { ProgressBar } from "@/components/secondary/ProgressBar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { ArrowRight, CheckCircle2, ChevronLeft, Clock, Loader2, Maximize2, RotateCcw, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronLeft, Clock, Loader2, Maximize2, MessageSquare, RotateCcw, XCircle } from "lucide-react";
 import {
     answerExamQuestion,
     createExamQuiz,
     EXAM_PAPER_LABEL,
+    fetchExamChat,
     fetchExamQuiz,
     finishExamQuiz,
     PRACTICE_DIFFICULTY_LABEL,
     revealExamSolution,
     SecondaryApiError,
     selfMarkExamQuestion,
+    streamExamExplain,
     viewExamQuestion,
     type ExamAnswerState,
     type ExamFigure,
@@ -117,6 +120,14 @@ function ExamRunner({ initial, accessToken }: { initial: ExamQuiz; accessToken: 
     const [burst, setBurst] = useState<string | null>(null);
     const [zoom, setZoom] = useState<ExamFigure | null>(null);
     const [confirmFinish, setConfirmFinish] = useState(false);
+    // "Explain": the tutor sheet's question (by slot). Kept after closing so
+    // the sheet's close animation still has its content.
+    const [tutorPos, setTutorPos] = useState<number | null>(null);
+    const [tutorOpen, setTutorOpen] = useState(false);
+    const openTutor = (pos: number) => {
+        setTutorPos(pos);
+        setTutorOpen(true);
+    };
 
     const finished = quiz.status === "finished";
     const visible = useMemo(() => quiz.items.filter((i) => i.state !== "failed"), [quiz.items]);
@@ -369,6 +380,19 @@ function ExamRunner({ initial, accessToken }: { initial: ExamQuiz; accessToken: 
     const back = () => navigate("/secondary/exam-prep");
     const header = <Header quiz={quiz} subjectName={subjectName} onBack={back} />;
 
+    const tutorItem = tutorPos !== null ? quiz.items.find((i) => i.position === tutorPos) : undefined;
+    const tutorSheet = tutorItem?.question ? (
+        <MiniTutorSheet
+            threadKey={`${quiz.id}:${tutorItem.position}`}
+            title="Explain with your tutor"
+            questionText={tutorItem.question.stem}
+            load={() => fetchExamChat(quiz.id, tutorItem.position, accessToken)}
+            stream={(message, handlers) => streamExamExplain(quiz.id, tutorItem.position, message, accessToken, handlers)}
+            open={tutorOpen}
+            onOpenChange={setTutorOpen}
+        />
+    ) : null;
+
     if (busy === "again") {
         return (
             <main className="max-w-2xl mx-auto px-4 py-8 md:p-10 space-y-6">
@@ -390,9 +414,11 @@ function ExamRunner({ initial, accessToken }: { initial: ExamQuiz; accessToken: 
                     onBack={back}
                     onZoom={setZoom}
                     onTick={tick}
+                    onExplain={openTutor}
                     error={error}
                 />
                 <ZoomDialog figure={zoom} onClose={() => setZoom(null)} />
+                {tutorSheet}
             </>
         );
     }
@@ -502,7 +528,12 @@ function ExamRunner({ initial, accessToken }: { initial: ExamQuiz; accessToken: 
                                     onSelect={(o) => setChosen((prev) => ({ ...prev, [item.position]: o.letter.toLowerCase() }))}
                                     disabled={!!st?.given || busy !== null}
                                 />
-                                {!quiz.timed && st?.answer && <McqFeedback state={st} />}
+                                {!quiz.timed && st?.answer && (
+                                    <>
+                                        <McqFeedback state={st} />
+                                        <ExplainButton onClick={() => openTutor(item.position)} />
+                                    </>
+                                )}
                                 {quiz.timed && st?.given && (
                                     <p className="text-sm text-muted-foreground" role="status">
                                         Answer saved. You'll see how you did at the end.
@@ -517,7 +548,10 @@ function ExamRunner({ initial, accessToken }: { initial: ExamQuiz; accessToken: 
                                         Work this on paper. Solutions and marking open when you finish.
                                     </p>
                                 ) : st?.revealed && st.parts ? (
-                                    <TheoryMarking state={st} onTick={(t) => tick(item.position, t)} />
+                                    <>
+                                        <TheoryMarking state={st} onTick={(t) => tick(item.position, t)} />
+                                        <ExplainButton onClick={() => openTutor(item.position)} />
+                                    </>
                                 ) : (
                                     <p className="text-sm text-muted-foreground rounded-2xl border border-border p-4">
                                         Work it on paper first, then show the solution and tick the marks you earned.
@@ -571,7 +605,22 @@ function ExamRunner({ initial, accessToken }: { initial: ExamQuiz; accessToken: 
             </div>
 
             <ZoomDialog figure={zoom} onClose={() => setZoom(null)} />
+            {tutorSheet}
         </main>
+    );
+}
+
+/** Opens the tutor on one question. Only offered once the question may be
+ *  discussed: answered / solution shown, and in a timed set only after it ends. */
+function ExplainButton({ onClick }: { onClick: () => void }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className="min-h-[44px] px-4 rounded-full glass-chip text-sm font-medium inline-flex items-center gap-2"
+        >
+            <MessageSquare className="w-4 h-4" aria-hidden /> Explain with tutor
+        </button>
     );
 }
 
@@ -855,6 +904,7 @@ function Results({
     onBack,
     onZoom,
     onTick,
+    onExplain,
     error,
 }: {
     quiz: ExamQuiz;
@@ -865,6 +915,7 @@ function Results({
     onBack: () => void;
     onZoom: (f: ExamFigure) => void;
     onTick: (position: number, ticks: ExamTicks) => void;
+    onExplain: (position: number) => void;
     error: string | null;
 }) {
     const result = quiz.result;
@@ -993,6 +1044,7 @@ function Results({
                                     )}
                                 </>
                             )}
+                            <ExplainButton onClick={() => onExplain(it.position)} />
                         </div>
                     );
                 })}
