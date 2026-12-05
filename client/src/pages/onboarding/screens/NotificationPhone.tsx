@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { saveSecondaryOnboarding, saveUniversityOnboarding } from "@/lib/api";
+import { NarratorSays, StoryRise } from "@/components/story/Narrator";
 import { ADVANCE_DELAY_MS, ScreenProps } from "../utils";
 
 interface NotificationPhoneProps extends ScreenProps {
@@ -15,7 +16,6 @@ export default function NotificationPhone({
     accessToken,
     screenNumber,
     onNext,
-    onBack,
     userType,
 }: NotificationPhoneProps) {
     const [whatsapp, setWhatsapp] = useState(false);
@@ -45,11 +45,9 @@ export default function NotificationPhone({
 
     return (
         <div className="space-y-6">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                How should we reach you?
-            </h1>
+            <NarratorSays>How should I nudge you when it's time to study?</NarratorSays>
 
-            <div className="space-y-4 text-left bg-card border border-border rounded-2xl p-5">
+            <StoryRise delay={0.3} className="space-y-4 text-left bg-card border border-border rounded-2xl p-5">
                 <div className="flex items-center justify-between gap-4">
                     <div>
                         <p className="text-sm font-medium">Email reminders</p>
@@ -64,9 +62,9 @@ export default function NotificationPhone({
                     </div>
                     <Switch checked={whatsapp} onCheckedChange={setWhatsapp} disabled={submitting} />
                 </div>
-            </div>
+            </StoryRise>
 
-            <div className="space-y-1.5 text-left">
+            <StoryRise delay={0.4} className="space-y-1.5 text-left">
                 <Label htmlFor="phone">Phone number (optional)</Label>
                 <Input
                     id="phone"
@@ -77,16 +75,14 @@ export default function NotificationPhone({
                     className="h-12"
                     disabled={submitting}
                 />
-            </div>
+            </StoryRise>
 
-            <Button size="lg" disabled={submitting} onClick={handleSubmit} className="w-full gap-2">
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Continue
-            </Button>
-
-            <button onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground">
-                Back
-            </button>
+            <StoryRise delay={0.5}>
+                <Button size="lg" disabled={submitting} onClick={handleSubmit} className="w-full gap-2 rounded-full">
+                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Continue
+                </Button>
+            </StoryRise>
         </div>
     );
 }

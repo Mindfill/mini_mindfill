@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Loader2, GraduationCap, School, Users } from "lucide-react";
 import { setUserType, UserType } from "@/lib/api";
+import { NarratorHero, StoryChoice, StoryRise } from "@/components/story/Narrator";
 import { ADVANCE_DELAY_MS } from "../utils";
 
 interface WhoAreYouProps {
@@ -15,6 +16,7 @@ const OPTIONS: { value: UserType; label: string; description: string; icon: type
     { value: "parent", label: "Parent or guardian", description: "Following a student's progress", icon: Users },
 ];
 
+/** The opening beat: Techcess drops in, says hello, and asks who it's for. */
 export default function WhoAreYou({ accessToken, currentType, onSelect }: WhoAreYouProps) {
     const [submitting, setSubmitting] = useState<UserType | null>(null);
 
@@ -30,33 +32,36 @@ export default function WhoAreYou({ accessToken, currentType, onSelect }: WhoAre
     };
 
     return (
-        <div className="space-y-8">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                Who's this for?
-            </h1>
+        <div className="space-y-7">
+            <NarratorHero />
+
+            <StoryRise delay={0.75} className="space-y-2">
+                <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+                    Hi! I'm Techcess.
+                </h1>
+                <p className="text-base text-muted-foreground leading-relaxed">
+                    I'll be with you from your first lesson to the exam hall. First, who's this for?
+                </p>
+            </StoryRise>
 
             <div className="grid gap-3">
-                {OPTIONS.map(({ value, label, description, icon: Icon }) => (
-                    <button
+                {OPTIONS.map(({ value, label, description, icon: Icon }, i) => (
+                    <StoryChoice
                         key={value}
                         onClick={() => handlePick(value)}
                         disabled={submitting !== null}
-                        className={`flex items-center gap-4 text-left p-5 rounded-2xl border transition-colors hover-elevate active-elevate-2 ${
-                            currentType === value ? "border-primary bg-primary/5" : "border-border bg-card"
-                        } disabled:opacity-60`}
+                        selected={currentType === value || submitting === value}
+                        delay={1.1 + i * 0.1}
+                        className="flex items-center gap-4 p-4"
                     >
-                        <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary flex-shrink-0">
-                            {submitting === value ? (
-                                <Loader2 className="w-5 h-5 animate-spin" />
-                            ) : (
-                                <Icon className="w-5 h-5" />
-                            )}
-                        </div>
-                        <div>
-                            <p className="font-semibold">{label}</p>
-                            <p className="text-sm text-muted-foreground">{description}</p>
-                        </div>
-                    </button>
+                        <span className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary flex-shrink-0">
+                            {submitting === value ? <Loader2 className="w-5 h-5 animate-spin" /> : <Icon className="w-5 h-5" />}
+                        </span>
+                        <span>
+                            <span className="block font-semibold text-base">{label}</span>
+                            <span className="block text-sm text-muted-foreground font-normal">{description}</span>
+                        </span>
+                    </StoryChoice>
                 ))}
             </div>
         </div>

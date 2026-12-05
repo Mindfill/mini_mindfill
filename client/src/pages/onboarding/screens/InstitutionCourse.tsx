@@ -4,12 +4,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { saveUniversityOnboarding } from "@/lib/api";
-import { ADVANCE_DELAY_MS, ScreenProps } from "../utils";
+import { NarratorReply, NarratorSays, StoryRise, useNarratorReply } from "@/components/story/Narrator";
+import { ScreenProps } from "../utils";
 
-export default function InstitutionCourse({ accessToken, screenNumber, collected, onNext, onBack }: ScreenProps) {
+const MATHS_HEAVY = /engineer|physic|math|comput|chemi|statist|econom|architect/i;
+
+export default function InstitutionCourse({ accessToken, screenNumber, collected, onNext }: ScreenProps) {
     const [institution, setInstitution] = useState(collected.institutionName || "");
     const [course, setCourse] = useState(collected.courseOfStudy || "");
     const [submitting, setSubmitting] = useState(false);
+    const { reply, say, advance } = useNarratorReply();
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -23,16 +27,22 @@ export default function InstitutionCourse({ accessToken, screenNumber, collected
         ).catch((err) => {
             console.error("Failed to save institution/course:", err);
         });
-        setTimeout(() => onNext({ institutionName: inst, courseOfStudy: crs }), ADVANCE_DELAY_MS);
+        say(
+            `${crs} at ${inst}. ` +
+                (MATHS_HEAVY.test(crs)
+                    ? "Lots of maths ahead. That happens to be my favourite."
+                    : "I'll keep up with whatever your lecturers throw at you."),
+            () => onNext({ institutionName: inst, courseOfStudy: crs }),
+        );
     };
+
+    const name = collected.fullName?.trim();
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                Where are you studying and what are you reading?
-            </h1>
+            <NarratorSays>{name ? `Nice one, ${name}. ` : ""}Where are you studying, and what?</NarratorSays>
 
-            <div className="space-y-4 text-left">
+            <StoryRise delay={0.3} className="space-y-4 text-left">
                 <div className="space-y-1.5">
                     <Label htmlFor="institution">University / Institution</Label>
                     <Input
@@ -56,21 +66,23 @@ export default function InstitutionCourse({ accessToken, screenNumber, collected
                         disabled={submitting}
                     />
                 </div>
-            </div>
+            </StoryRise>
 
-            <Button
-                type="submit"
-                size="lg"
-                disabled={!institution.trim() || !course.trim() || submitting}
-                className="w-full gap-2"
-            >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Continue
-            </Button>
-
-            <button type="button" onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground">
-                Back
-            </button>
+            {reply ? (
+                <NarratorReply text={reply} onContinue={advance} />
+            ) : (
+                <StoryRise delay={0.4}>
+                    <Button
+                        type="submit"
+                        size="lg"
+                        disabled={!institution.trim() || !course.trim() || submitting}
+                        className="w-full gap-2 rounded-full"
+                    >
+                        {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                        That's where I am
+                    </Button>
+                </StoryRise>
+            )}
         </form>
     );
 }

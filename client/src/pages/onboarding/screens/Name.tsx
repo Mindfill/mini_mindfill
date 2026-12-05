@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { saveSecondaryOnboarding, saveUniversityOnboarding, saveParentOnboarding, UserType } from "@/lib/api";
+import { NarratorSays, StoryRise } from "@/components/story/Narrator";
 import { ADVANCE_DELAY_MS, ScreenProps } from "../utils";
 
 interface NameProps extends ScreenProps {
@@ -10,12 +11,12 @@ interface NameProps extends ScreenProps {
 }
 
 const COPY: Record<UserType, string> = {
-    secondary: "Before we start — what do you go by?",
-    university: "Before we start — what do you go by?",
-    parent: "What should we call you?",
+    secondary: "First things first. What should I call you?",
+    university: "First things first. What should I call you?",
+    parent: "Welcome. What should I call you?",
 };
 
-export default function Name({ accessToken, screenNumber, collected, onNext, onBack, userType }: NameProps) {
+export default function Name({ accessToken, screenNumber, collected, onNext, userType }: NameProps) {
     const [fullName, setFullName] = useState(collected.fullName || "");
     const [submitting, setSubmitting] = useState(false);
 
@@ -36,27 +37,26 @@ export default function Name({ accessToken, screenNumber, collected, onNext, onB
 
     return (
         <form onSubmit={handleSubmit} className="space-y-8">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                {COPY[userType]}
-            </h1>
+            <NarratorSays>{COPY[userType]}</NarratorSays>
 
-            <Input
-                autoFocus
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your name"
-                className="text-lg h-12"
-                disabled={submitting}
-            />
-
-            <Button type="submit" size="lg" disabled={!fullName.trim() || submitting} className="w-full gap-2">
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Continue
-            </Button>
-
-            <button type="button" onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground">
-                Back
-            </button>
+            <StoryRise delay={0.3} className="space-y-3">
+                <label htmlFor="onboarding-name" className="block text-sm text-muted-foreground">
+                    Your name
+                </label>
+                <Input
+                    id="onboarding-name"
+                    autoFocus
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    autoComplete="name"
+                    className="text-lg h-12"
+                    disabled={submitting}
+                />
+                <Button type="submit" size="lg" disabled={!fullName.trim() || submitting} className="w-full gap-2 rounded-full">
+                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    That's me
+                </Button>
+            </StoryRise>
         </form>
     );
 }

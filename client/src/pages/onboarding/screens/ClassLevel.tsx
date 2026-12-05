@@ -1,44 +1,49 @@
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { saveSecondaryOnboarding } from "@/lib/api";
-import { ADVANCE_DELAY_MS, ScreenProps } from "../utils";
+import { NarratorReply, NarratorSays, StoryChoice, useNarratorReply } from "@/components/story/Narrator";
+import { ScreenProps } from "../utils";
 
 const LEVELS = ["SS1", "SS2", "SS3"] as const;
 
-export default function ClassLevel({ accessToken, screenNumber, onNext, onBack }: ScreenProps) {
-    const [submitting, setSubmitting] = useState<string | null>(null);
+const REPLIES: Record<(typeof LEVELS)[number], string> = {
+    SS1: "SS1. The perfect time to build strong foundations.",
+    SS2: "SS2. Halfway there, and the topics start getting serious.",
+    SS3: "SS3. Exam year. We'll make every week count.",
+};
+
+export default function ClassLevel({ accessToken, screenNumber, onNext }: ScreenProps) {
+    const [picked, setPicked] = useState<(typeof LEVELS)[number] | null>(null);
+    const { reply, say, advance } = useNarratorReply();
 
     const handlePick = (level: (typeof LEVELS)[number]) => {
-        if (submitting) return;
-        setSubmitting(level);
+        if (picked) return;
+        setPicked(level);
         saveSecondaryOnboarding({ screen: screenNumber, secondary_class_level: level }, accessToken).catch((err) => {
             console.error("Failed to save class level:", err);
         });
-        setTimeout(() => onNext({ secondaryClassLevel: level }), ADVANCE_DELAY_MS);
+        say(REPLIES[level], () => onNext({ secondaryClassLevel: level }));
     };
 
     return (
         <div className="space-y-8">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                What class are you in?
-            </h1>
+            <NarratorSays>Which class are you in right now?</NarratorSays>
 
             <div className="grid grid-cols-3 gap-3">
-                {LEVELS.map((level) => (
-                    <button
+                {LEVELS.map((level, i) => (
+                    <StoryChoice
                         key={level}
                         onClick={() => handlePick(level)}
-                        disabled={submitting !== null}
-                        className="flex flex-col items-center justify-center gap-2 aspect-square rounded-2xl border border-border bg-card text-xl font-bold hover-elevate active-elevate-2 disabled:opacity-60"
+                        disabled={picked !== null}
+                        selected={picked === level}
+                        delay={0.3 + i * 0.08}
+                        className="aspect-square flex items-center justify-center text-center font-display text-xl font-bold"
                     >
-                        {submitting === level ? <Loader2 className="w-5 h-5 animate-spin" /> : level}
-                    </button>
+                        {level}
+                    </StoryChoice>
                 ))}
             </div>
 
-            <button onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground">
-                Back
-            </button>
+            {reply && <NarratorReply text={reply} onContinue={advance} />}
         </div>
     );
 }

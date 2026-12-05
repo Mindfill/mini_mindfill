@@ -12,6 +12,8 @@ import UsageGraphCard from "@/components/dashboard/UsageGraphCard";
 import PracticeSummaryCard from "@/components/dashboard/PracticeSummaryCard";
 import { TrendingUp, TrendingDown, AlertTriangle, Sparkles, BookOpen, Play } from "lucide-react";
 import TechcessLoader from "@/components/brand/TechcessLoader";
+import TechcessBot from "@/components/brand/TechcessBot";
+import FirstStepsPath from "@/components/dashboard/FirstStepsPath";
 import {
     fetchSecondaryDashboard,
     fetchSecondaryUsageGraph,
@@ -94,6 +96,13 @@ export default function SecondaryDashboard() {
         most_pressing, days_since_last_session, recently_completed_chapters, next_chapter_preview,
     } = data;
 
+    // A new student (fewer than two chapters finished) gets Techcess pointing
+    // at their path instead of the plain Continue card: the storyboard's
+    // "first win" dashboard.
+    const completedChapters = chapter_rings.filter((r) => r.is_complete).length;
+    const isEarly = completedChapters < 2;
+    const nothingFlagged = strengths.length === 0 && weaknesses.length === 0;
+
     // The five chapters the student was in most recently, not a scrolling
     // list of everything. Untouched chapters fill any gap in curriculum order.
     const recentRings = chapter_rings
@@ -126,7 +135,21 @@ export default function SecondaryDashboard() {
                         <StreakBadge currentStreak={streak.current_streak} longestStreak={streak.longest_streak} />
                     </div>
 
-                    {continue_learning ? (
+                    {isEarly ? (
+                        <FirstStepsPath
+                            name={firstName}
+                            data={data}
+                            onContinue={() =>
+                                navigate(
+                                    continue_learning
+                                        ? `/secondary/subsections/${continue_learning.subsection_id}`
+                                        : completedChapters === 0
+                                            ? "/secondary/start"
+                                            : "/secondary/learn",
+                                )
+                            }
+                        />
+                    ) : continue_learning ? (
                         <ContinueLearningCard
                             icon={<BookOpen className="w-6 h-6" />}
                             eyebrow={continue_learning.section_label}
@@ -183,7 +206,17 @@ export default function SecondaryDashboard() {
                         </div>
                     </section>
 
-                    {/* Strengths & weaknesses */}
+                    {/* Strengths & weaknesses. Two empty panels say nothing; one
+                        line saying when they'll fill in says more. */}
+                    {nothingFlagged ? (
+                        <section className="rounded-2xl border border-dashed border-border p-5 flex items-center gap-3">
+                            <TechcessBot mood="idle" size={40} headOnly animated={false} />
+                            <p className="text-sm text-muted-foreground">
+                                Your strengths and weak spots fill in here as you go. A couple more lessons and I'll have
+                                something to show you.
+                            </p>
+                        </section>
+                    ) : (
                     <section className="grid md:grid-cols-2 gap-4">
                         <div className="glass-panel rounded-2xl p-6">
                             <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider mb-4 flex items-center gap-2">
@@ -214,6 +247,7 @@ export default function SecondaryDashboard() {
                             )}
                         </div>
                     </section>
+                    )}
 
                     <PracticeSummaryCard summary={data.practice} onPractice={() => navigate("/secondary/practice")} />
 

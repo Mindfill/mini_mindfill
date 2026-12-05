@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { saveSecondaryOnboarding, saveUniversityOnboarding } from "@/lib/api";
 import { applyDyslexiaFont } from "@/lib/dyslexiaFont";
+import { NarratorReply, NarratorSays, StoryChoice, StoryRise, useNarratorReply } from "@/components/story/Narrator";
 import { ScreenProps } from "../utils";
 
 interface DyslexiaProps extends ScreenProps {
@@ -10,19 +11,20 @@ interface DyslexiaProps extends ScreenProps {
 /**
  * Asks whether the student is dyslexic and switches the whole app to
  * OpenDyslexic if so. Placed early in the flow so the rest of onboarding is
- * already in the right font, which also shows the student it worked.
+ * already in the right font. Techcess's reply is then the first thing
+ * rendered in it, which shows the student it worked.
  *
  * The font applies immediately on click; the save is best-effort in the
  * background (same pattern as Sentiment), so a slow or failed request never
  * blocks the answer taking effect.
  */
-export default function Dyslexia({ accessToken, screenNumber, onNext, onBack, userType }: DyslexiaProps) {
+export default function Dyslexia({ accessToken, screenNumber, collected, onNext, userType }: DyslexiaProps) {
     const [picked, setPicked] = useState<boolean | null>(null);
-    const [submitting, setSubmitting] = useState(false);
+    const { reply, say, advance } = useNarratorReply();
+    const name = collected.fullName?.trim();
 
     const handlePick = (hasDyslexia: boolean) => {
-        if (submitting) return;
-        setSubmitting(true);
+        if (picked !== null) return;
         setPicked(hasDyslexia);
 
         applyDyslexiaFont(hasDyslexia);
@@ -33,57 +35,54 @@ export default function Dyslexia({ accessToken, screenNumber, onNext, onBack, us
             : saveUniversityOnboarding(payload, accessToken);
         save.catch((err) => console.error("Failed to save dyslexia preference:", err));
 
-        setTimeout(() => onNext({ hasDyslexia }), 700);
+        say(
+            hasDyslexia ? "Done. This is the new font, everywhere in Techcess." : "Got it. Standard font it is.",
+            () => onNext({ hasDyslexia }),
+        );
     };
 
     return (
         <div className="space-y-6">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                Are you dyslexic?
-            </h1>
+            <NarratorSays>
+                {name ? `Nice to meet you, ${name}. ` : ""}Are you dyslexic?
+            </NarratorSays>
 
-            <p className="text-sm text-muted-foreground">
-                If you are, we'll switch the whole app to a font designed to be easier to read.
-                You can change this any time from the sidebar.
-            </p>
+            <StoryRise delay={0.25}>
+                <p className="text-sm text-muted-foreground">
+                    If you are, I'll switch the whole app to a font designed to be easier to read. You can
+                    change this any time from the sidebar.
+                </p>
+            </StoryRise>
 
-            <div className="grid gap-2.5 text-left">
-                <button
+            <div className="grid gap-2.5">
+                <StoryChoice
                     onClick={() => handlePick(true)}
-                    disabled={submitting}
+                    disabled={picked !== null}
+                    selected={picked === true}
                     aria-pressed={picked === true}
-                    className={`p-4 rounded-xl border text-sm font-medium hover-elevate active-elevate-2 disabled:opacity-60 ${
-                        picked === true ? "border-primary bg-primary/5" : "border-border bg-card"
-                    }`}
-                    data-testid="button-dyslexia-yes"
+                    delay={0.35}
                 >
-                    Yes — use the easier-to-read font
-                </button>
-                <button
+                    Yes, use the easier-to-read font
+                </StoryChoice>
+                <StoryChoice
                     onClick={() => handlePick(false)}
-                    disabled={submitting}
+                    disabled={picked !== null}
+                    selected={picked === false}
                     aria-pressed={picked === false}
-                    className={`p-4 rounded-xl border text-sm font-medium hover-elevate active-elevate-2 disabled:opacity-60 ${
-                        picked === false ? "border-primary bg-primary/5" : "border-border bg-card"
-                    }`}
-                    data-testid="button-dyslexia-no"
+                    delay={0.45}
                 >
-                    No — keep the standard font
-                </button>
+                    No, keep the standard font
+                </StoryChoice>
             </div>
 
-            <p className="text-xs text-muted-foreground">
-                This is just a reading preference — it doesn't change your lessons, and we don't
-                treat it as a medical record.
-            </p>
+            <StoryRise delay={0.55}>
+                <p className="text-xs text-muted-foreground">
+                    This is just a reading preference. It doesn't change your lessons, and we don't treat it as a
+                    medical record.
+                </p>
+            </StoryRise>
 
-            {picked === true && (
-                <p className="text-primary font-medium fade-in">Done — this is the new font.</p>
-            )}
-
-            <button onClick={onBack} disabled={submitting} className="text-sm text-muted-foreground hover:text-foreground">
-                Back
-            </button>
+            {reply && <NarratorReply text={reply} onContinue={advance} />}
         </div>
     );
 }

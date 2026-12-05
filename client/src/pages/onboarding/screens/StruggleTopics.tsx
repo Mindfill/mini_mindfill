@@ -2,11 +2,22 @@ import { useState } from "react";
 import { Loader2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { saveUniversityOnboarding } from "@/lib/api";
-import { ADVANCE_DELAY_MS, ScreenProps, STRUGGLE_TOPIC_OPTIONS } from "../utils";
+import { NarratorReply, NarratorSays, StoryChoice, StoryRise, useNarratorReply } from "@/components/story/Narrator";
+import { ScreenProps, STRUGGLE_TOPIC_OPTIONS } from "../utils";
 
-export default function StruggleTopics({ accessToken, screenNumber, onNext, onBack }: ScreenProps) {
+const SOMETHING_ELSE = "Something else";
+
+function topicsReply(topics: string[]): string {
+    const named = topics.filter((t) => t !== SOMETHING_ELSE);
+    if (named.length === 0) return "No problem. Upload any lecture note and we'll find the hard parts together.";
+    const list = named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`;
+    return `${list}. Upload a lecture note on ${named.length === 1 ? "it" : "any of those"} and we'll start there.`;
+}
+
+export default function StruggleTopics({ accessToken, screenNumber, onNext }: ScreenProps) {
     const [selected, setSelected] = useState<string[]>([]);
     const [submitting, setSubmitting] = useState(false);
+    const { reply, say, advance } = useNarratorReply();
 
     const toggle = (topic: string) => {
         setSelected((prev) => (prev.includes(topic) ? prev.filter((t) => t !== topic) : [...prev, topic]));
@@ -21,47 +32,47 @@ export default function StruggleTopics({ accessToken, screenNumber, onNext, onBa
         ).catch((err) => {
             console.error("Failed to save struggle topics:", err);
         });
-        setTimeout(() => onNext({ struggleTopics: selected }), ADVANCE_DELAY_MS);
+        say(topicsReply(selected), () => onNext({ struggleTopics: selected }));
     };
 
     return (
         <div className="space-y-6">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                What's giving you the most trouble right now?
-            </h1>
+            <NarratorSays>Which topics are giving you trouble right now?</NarratorSays>
 
-            <div className="grid grid-cols-2 gap-2.5">
-                {STRUGGLE_TOPIC_OPTIONS.map((topic) => {
+            <StoryRise delay={0.2}>
+                <p className="text-sm text-muted-foreground">Pick any that apply.</p>
+            </StoryRise>
+
+            <div className="flex flex-wrap gap-2">
+                {STRUGGLE_TOPIC_OPTIONS.map((topic, i) => {
                     const active = selected.includes(topic);
                     return (
-                        <button
+                        <StoryChoice
                             key={topic}
                             onClick={() => toggle(topic)}
-                            className={`flex items-center gap-2 p-3.5 rounded-xl border text-sm font-medium hover-elevate active-elevate-2 ${
-                                active ? "border-primary bg-primary/5" : "border-border bg-card"
-                            }`}
+                            disabled={submitting}
+                            selected={active}
+                            aria-pressed={active}
+                            delay={0.25 + i * 0.05}
+                            className="flex items-center gap-2 rounded-full px-4"
                         >
-                            <div
-                                className={`w-4 h-4 rounded-full border flex items-center justify-center flex-shrink-0 ${
-                                    active ? "bg-primary border-primary" : "border-muted-foreground"
-                                }`}
-                            >
-                                {active && <Check className="w-3 h-3 text-primary-foreground" />}
-                            </div>
+                            {active && <Check className="w-4 h-4 text-primary" />}
                             {topic}
-                        </button>
+                        </StoryChoice>
                     );
                 })}
             </div>
 
-            <Button size="lg" disabled={selected.length === 0 || submitting} onClick={handleSubmit} className="w-full gap-2">
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Continue
-            </Button>
-
-            <button onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground">
-                Back
-            </button>
+            {reply ? (
+                <NarratorReply text={reply} onContinue={advance} />
+            ) : (
+                <StoryRise delay={0.65}>
+                    <Button size="lg" disabled={selected.length === 0 || submitting} onClick={handleSubmit} className="w-full gap-2 rounded-full">
+                        {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                        These ones
+                    </Button>
+                </StoryRise>
+            )}
         </div>
     );
 }
