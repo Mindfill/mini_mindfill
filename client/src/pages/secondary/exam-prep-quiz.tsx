@@ -35,7 +35,8 @@ import {
 import { invalidateSecondaryProgress, secondaryKeys, stampExamReceived, useExamCatalog, useExamQuiz } from "@/lib/secondaryQueries";
 import { EXAM_PHRASES, fmtMarks, scoreTone } from "./exam-prep";
 
-const POLL_MS = 2000;
+const POLL_MS = 2000;            // looking at a question still being written
+const POLL_IDLE_MS = 8000;       // answering a ready one: later questions can wait a few seconds
 const SELF_MARK_DEBOUNCE_MS = 600;
 const OBJ_COUNTS = [10, 20, 30, 40, 50];
 
@@ -155,22 +156,32 @@ function ExamRunner({ initial, accessToken }: { initial: ExamQuiz; accessToken: 
     }, [quiz, queryClient]);
 
     // ── polling while slots fill ──
+    // Questions now stream in over the whole set (2026-12-05), so polling
+    // lasts as long as the student works: fast only while they're looking at
+    // a question still being written, slow otherwise (100 students on 2s
+    // polls for 30 minutes was ~50 full set reads a second).
+    // Moving onto an unready question restarts the timer at the fast rate.
+    const waiting = !item || item.state !== "ready";
     useEffect(() => {
         if (!filling) return;
         let stop = false;
-        const t = setInterval(async () => {
+        let t: ReturnType<typeof setTimeout>;
+        const every = waiting ? POLL_MS : POLL_IDLE_MS;
+        const tick = async () => {
             try {
                 const next = await fetchExamQuiz(quiz.id, accessToken);
                 if (!stop) setQuiz((prev) => merge(prev, next));
             } catch {
                 // a missed poll is retried on the next tick
             }
-        }, POLL_MS);
+            if (!stop) t = setTimeout(tick, every);
+        };
+        t = setTimeout(tick, every);
         return () => {
             stop = true;
-            clearInterval(t);
+            clearTimeout(t);
         };
-    }, [filling, quiz.id, accessToken]);
+    }, [filling, waiting, quiz.id, accessToken]);
 
     // Every question (and the results) starts at the top: the layout's scroll
     // area is shared, so without this the next question opens wherever the

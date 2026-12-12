@@ -409,6 +409,15 @@
    it unreadable), so the equation scrolls inside its own box while the page
    stays put. `overflow-y: hidden` keeps the horizontal scrollbar from
    clipping tall fractions and integrals. */
+/* Maths never animates. The blanket `* { transition: all 0.3s }` (@layer base)
+   reached into KaTeX's hundreds of spans: the fit-to-width font size in
+   MarkdownLatex was eased over 0.3s, so its measurements read half-way
+   values and fed them back in (equations stayed too wide, or shrank twice). */
+html .katex,
+html .katex * {
+  transition: none;
+}
+
 html .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
@@ -430,9 +439,46 @@ html .katex-wide {
   padding-bottom: 0.15rem;
 }
 
+/* The boxes that scroll sideways (wide equations, tables) get a hairline
+   scrollbar instead of the browser's chunky default: it says "there's more"
+   without looking like a broken page. */
+/* Chrome ignores the ::-webkit-scrollbar rules below once scrollbar-width is
+   set (it then draws its own "thin" bar, arrows and all), so the standard
+   properties are only for browsers without the pseudo-elements (Firefox). */
+@supports not selector(::-webkit-scrollbar) {
+  html .katex-display,
+  html .katex-wide,
+  html .md-table-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent;
+  }
+}
+html .katex-display::-webkit-scrollbar-button,
+html .katex-wide::-webkit-scrollbar-button,
+html .md-table-scroll::-webkit-scrollbar-button {
+  display: none;
+}
+html .katex-display::-webkit-scrollbar,
+html .katex-wide::-webkit-scrollbar,
+html .md-table-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+html .katex-display::-webkit-scrollbar-thumb,
+html .katex-wide::-webkit-scrollbar-thumb,
+html .md-table-scroll::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.35);
+  border-radius: 9999px;
+}
+html .katex-display::-webkit-scrollbar-track,
+html .katex-wide::-webkit-scrollbar-track,
+html .md-table-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 /* Raw tables. Markdown tables get a scroll wrapper in MarkdownLatex; this
-   catches any hand-written in a page. */
-html .prose table {
+   catches any hand-written in a page (not ours: made a block, the table
+   itself scrolled with the browser's default bar instead of the wrapper). */
+html .prose :not(.md-table-scroll) > table {
   display: block;
   width: 100%;
   overflow-x: auto;
