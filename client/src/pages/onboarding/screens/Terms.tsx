@@ -4,9 +4,10 @@ import { Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { acceptOnboardingTerms, fetchProfile } from "@/lib/api";
+import { NarratorSays, StoryRise } from "@/components/story/Narrator";
 import { ADVANCE_DELAY_MS, ScreenProps } from "../utils";
 
-export default function Terms({ accessToken, onNext, onBack }: ScreenProps) {
+export default function Terms({ accessToken, onNext }: ScreenProps) {
     const [checked, setChecked] = useState(false);
     // Separate opt-in, unticked by default — never implied by accepting terms.
     const [trainingConsent, setTrainingConsent] = useState(false);
@@ -43,11 +44,9 @@ export default function Terms({ accessToken, onNext, onBack }: ScreenProps) {
 
     return (
         <div className="space-y-8">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                One last thing
-            </h1>
+            <NarratorSays>One last thing before we start.</NarratorSays>
 
-            <div className="space-y-3">
+            <StoryRise delay={0.3} className="space-y-3">
                 <label className="flex items-start gap-3 text-left bg-card border border-border rounded-2xl p-5 cursor-pointer">
                     <Checkbox
                         checked={checked}
@@ -85,18 +84,16 @@ export default function Terms({ accessToken, onNext, onBack }: ScreenProps) {
                         </span>
                     </label>
                 )}
-            </div>
+            </StoryRise>
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 
-            <Button size="lg" disabled={!checked || submitting} onClick={handleSubmit} className="w-full gap-2">
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Continue
-            </Button>
-
-            <button onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground">
-                Back
-            </button>
+            <StoryRise delay={0.45}>
+                <Button size="lg" disabled={!checked || submitting} onClick={handleSubmit} className="w-full gap-2 rounded-full">
+                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Continue
+                </Button>
+            </StoryRise>
         </div>
     );
 }

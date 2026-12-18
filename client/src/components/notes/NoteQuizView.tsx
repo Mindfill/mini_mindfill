@@ -5,6 +5,7 @@ import MarkdownLatex from "@/components/ui/markdown-latex";
 import { stripOptionLabel } from "@/lib/quizOptions";
 import CorrectAnswerBurst from "@/components/quiz/CorrectAnswerBurst";
 import TheoryExplainModal, { type TheoryExplainContext } from "@/components/notes/TheoryExplainModal";
+import TechcessBot from "@/components/brand/TechcessBot";
 import {
     CheckCircle,
     XCircle,
@@ -34,6 +35,8 @@ interface NoteQuizViewProps {
     /** Clear the current quiz to return to the section picker. */
     onClearQuiz: () => void;
     generating?: boolean;
+    /** Not-yet flashcards the quiz being generated leans on (0 = a plain quiz). */
+    focusCount?: number;
 }
 
 const normalize = (s: string) => (s ?? "").trim();
@@ -54,6 +57,7 @@ export default function NoteQuizView({
     onGenerate,
     onClearQuiz,
     generating = false,
+    focusCount = 0,
 }: NoteQuizViewProps) {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [selected, setSelected] = useState<string | null>(null);
@@ -151,9 +155,16 @@ export default function NoteQuizView({
 
     // Submit results once, when the quiz finishes (best-effort analytics).
     const submittedResultsRef = useRef(false);
-    // A new quiz session means a fresh submission is allowed.
+    // A new quiz session means a fresh submission is allowed, and a fresh run:
+    // a quiz started from the flashcard recap replaces the questions from
+    // outside, so the old position/answers/score screen must not carry over.
     useEffect(() => {
         submittedResultsRef.current = false;
+        setCurrentIndex(0);
+        setSelected(null);
+        setSubmitted(false);
+        setAnswers([]);
+        setFinished(false);
     }, [quizSessionId]);
     useEffect(() => {
         if (!finished || submittedResultsRef.current || !quizSessionId) return;
@@ -219,14 +230,14 @@ export default function NoteQuizView({
     // ── Generating screen (quiz generation takes ~20s) ────────────────────
     if (generating) {
         return (
-            <div className="max-w-2xl mx-auto py-20 px-6 flex flex-col items-center text-center">
-                <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
-                    <Loader2 className="w-8 h-8 text-primary animate-spin" />
-                </div>
-                <h2 className="text-xl font-bold text-foreground mb-2">Building your quiz…</h2>
+            <div className="max-w-2xl mx-auto py-16 px-6 flex flex-col items-center text-center" role="status">
+                <TechcessBot mood="thinking" size={84} title="Writing your quiz" />
+                <h2 className="text-xl font-bold text-foreground mt-5 mb-2">Building your quiz…</h2>
                 <p className="text-muted-foreground max-w-sm leading-relaxed">
+                    {focusCount > 0
+                        ? `Leaning on the ${focusCount === 1 ? "card" : `${focusCount} cards`} you marked Not yet. `
+                        : ""}
                     This usually takes about <span className="font-semibold text-foreground">20 seconds</span>.
-                    Hang tight while TECHCESS writes your questions.
                 </p>
             </div>
         );

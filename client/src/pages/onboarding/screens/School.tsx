@@ -3,9 +3,10 @@ import { Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { saveSecondaryOnboarding, searchSchools, SchoolResult } from "@/lib/api";
+import { NarratorSays, StoryRise } from "@/components/story/Narrator";
 import { ADVANCE_DELAY_MS, ScreenProps } from "../utils";
 
-export default function School({ accessToken, screenNumber, collected, onNext, onBack }: ScreenProps) {
+export default function School({ accessToken, screenNumber, collected, onNext }: ScreenProps) {
     const [schoolName, setSchoolName] = useState(collected.schoolName || "");
     // Set only while the text still matches the school that was picked. It's
     // what enrols the student into that school's dashboard — typing again
@@ -77,11 +78,11 @@ export default function School({ accessToken, screenNumber, collected, onNext, o
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                Where do you go to school?
-            </h1>
+            <NarratorSays>
+                {collected.secondaryClassLevel ? `${collected.secondaryClassLevel}, got it. ` : ""}And which school do you go to?
+            </NarratorSays>
 
-            <div className="relative text-left">
+            <StoryRise delay={0.3} className="relative z-20 text-left">
                 <Input
                     autoFocus
                     value={schoolName}
@@ -94,6 +95,7 @@ export default function School({ accessToken, screenNumber, collected, onNext, o
                     onBlur={() => setShowSuggestions(false)}
                     onKeyDown={handleKeyDown}
                     placeholder="School name"
+                    aria-label="School name"
                     className="text-lg h-12"
                     disabled={submitting}
                     role="combobox"
@@ -134,18 +136,16 @@ export default function School({ accessToken, screenNumber, collected, onNext, o
                         ))}
                     </div>
                 )}
-            </div>
+            </StoryRise>
 
-            <p className="text-xs text-muted-foreground">Don't worry if your school isn't listed — just type it in.</p>
+            <StoryRise delay={0.4} className="space-y-6">
+                <p className="text-xs text-muted-foreground">Don't worry if your school isn't listed. Just type it in.</p>
 
-            <Button type="submit" size="lg" disabled={!schoolName.trim() || submitting} className="w-full gap-2">
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Continue
-            </Button>
-
-            <button type="button" onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground">
-                Back
-            </button>
+                <Button type="submit" size="lg" disabled={!schoolName.trim() || submitting} className="w-full gap-2 rounded-full">
+                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Continue
+                </Button>
+            </StoryRise>
         </form>
     );
 }

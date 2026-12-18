@@ -44,6 +44,7 @@ const DemoEntry = lazy(() => import("@/pages/demo"));
 const SecondaryLayout = lazy(() => import("@/components/secondary/SecondaryLayout"));
 // The mascot that peeks in now and then (signed-in app pages only).
 const PeekingMascot = lazy(() => import("@/components/brand/PeekingMascot"));
+const LowCreditNotice = lazy(() => import("@/components/billing/LowCreditNotice"));
 
 /** While a route's chunk downloads: a signed-in user moving around the app
  * keeps the sidebar with the mascot loader beside it; anything else (first
@@ -71,6 +72,8 @@ function MascotLayer() {
   return (
     <Suspense fallback={null}>
       <PeekingMascot />
+      {/* University free plan only; decides for itself whether to show. */}
+      {!location.startsWith("/secondary/") && <LowCreditNotice />}
     </Suspense>
   );
 }

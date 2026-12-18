@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { uploadNote, fetchCourses, createCourse, Course, DuplicateNoteError } from "@/lib/api";
 import UploadProgressFrames from "@/components/notes/UploadProgressFrames";
+import TechcessBot from "@/components/brand/TechcessBot";
 import { X, Upload, FileText, ImageIcon, CheckCircle2, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -169,6 +170,9 @@ export default function NoteUploadModal({ isOpen, onClose, onUploadSuccess, defa
             setTimeout(() => {
                 handleClose();
                 onUploadSuccess();
+                // Straight to what the note became (uni Act 2): the board opens
+                // with Techcess saying how many lessons it made.
+                if (uploadResponse?.note_id) navigate(`/notes/${uploadResponse.note_id}`);
             }, 1500);
         } catch (err: any) {
             console.error("❌ Error uploading note:", err);
@@ -277,15 +281,11 @@ export default function NoteUploadModal({ isOpen, onClose, onUploadSuccess, defa
                             </div>
                         </div>
                     ) : step === "success" ? (
-                        <div className="flex flex-col items-center justify-center py-8 text-center space-y-4">
-                            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
-                                <CheckCircle2 className="w-8 h-8 text-primary" />
-                            </div>
+                        <div className="flex flex-col items-center justify-center py-8 text-center space-y-4" role="status">
+                            <TechcessBot mood="happy" size={84} title="Done reading" />
                             <div>
-                                <h3 className="text-lg font-semibold mb-2">Note Uploaded Successfully!</h3>
-                                <p className="text-muted-foreground text-sm">
-                                    Your note is being processed and will be ready shortly.
-                                </p>
+                                <h3 className="text-lg font-semibold mb-2">Read it, every page.</h3>
+                                <p className="text-muted-foreground text-sm">Opening your lessons…</p>
                             </div>
                         </div>
                     ) : step === "processing" ? (

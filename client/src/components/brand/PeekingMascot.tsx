@@ -30,6 +30,10 @@ const LAST_PEEK_KEY = "techcess-last-peek";
  *  covering the send button. */
 const CHAT_PATHS = [/^\/lessons\//, /^\/notes\/[^/]+\/sections\//, /^\/secondary\/subsections\//];
 
+/** Pages where it never peeks: the exam runner's pinned bottom bar is right
+ *  under it, and a mid-exam tap target is a distraction. */
+const NO_PEEK_PATHS = [/^\/secondary\/exam-prep\/quiz\//];
+
 const LINES = [
     (name: string) => (name ? `Hi ${name}! I'm your TECHCESS study buddy.` : "Hi! I'm your TECHCESS study buddy."),
     () => "Short sessions every day beat one long cram.",
@@ -87,6 +91,7 @@ function PeekingMascotInner() {
     useEffect(() => {
         setPhase("hidden");
         if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+        if (NO_PEEK_PATHS.some((re) => re.test(location))) return;
 
         let tries = 0;
         let timer: ReturnType<typeof setTimeout>;

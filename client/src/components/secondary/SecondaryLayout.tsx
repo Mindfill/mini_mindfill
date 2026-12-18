@@ -17,6 +17,8 @@ const loadStart = () => import("@/pages/secondary/start");
 const loadDiagnostic = () => import("@/pages/secondary/diagnostic");
 const loadPractice = () => import("@/pages/secondary/practice");
 const loadPracticeQuiz = () => import("@/pages/secondary/practice-quiz");
+const loadExamPrep = () => import("@/pages/secondary/exam-prep");
+const loadExamPrepQuiz = () => import("@/pages/secondary/exam-prep-quiz");
 
 const SecondaryDashboard = lazy(loadDashboard);
 const Learn = lazy(loadLearn);
@@ -26,6 +28,8 @@ const Start = lazy(loadStart);
 const Diagnostic = lazy(loadDiagnostic);
 const Practice = lazy(loadPractice);
 const PracticeQuiz = lazy(loadPracticeQuiz);
+const ExamPrep = lazy(loadExamPrep);
+const ExamPrepQuiz = lazy(loadExamPrepQuiz);
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 /**
@@ -63,6 +67,7 @@ export default function SecondaryLayout() {
             loadChapter();
             loadSubsection();
             loadPractice();
+            loadExamPrep();
         });
     }, [userType]);
 
@@ -91,7 +96,9 @@ export default function SecondaryLayout() {
                         ? "home"
                         : location.startsWith("/secondary/practice")
                             ? "practice"
-                            : "learn"
+                            : location.startsWith("/secondary/exam-prep")
+                              ? "exam"
+                              : "learn"
                 }
                 onSignOut={handleSignOut}
             />
@@ -116,6 +123,8 @@ export default function SecondaryLayout() {
                                         <Route path="/secondary/diagnostic/:subsectionId" component={Diagnostic} />
                                         <Route path="/secondary/practice" component={Practice} />
                                         <Route path="/secondary/practice/:quizId" component={PracticeQuiz} />
+                                        <Route path="/secondary/exam-prep" component={ExamPrep} />
+                                        <Route path="/secondary/exam-prep/quiz/:quizId" component={ExamPrepQuiz} />
                                         <Route component={NotFound} />
                                     </Switch>
                                 </motion.div>

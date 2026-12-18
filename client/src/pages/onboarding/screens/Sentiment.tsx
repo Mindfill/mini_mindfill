@@ -1,59 +1,53 @@
 import { useState } from "react";
 import { saveSecondaryOnboarding, saveUniversityOnboarding } from "@/lib/api";
+import { NarratorReply, NarratorSays, StoryChoice, StoryRise, useNarratorReply } from "@/components/story/Narrator";
 import { ScreenProps, SENTIMENT_OPTIONS } from "../utils";
 
 interface SentimentProps extends ScreenProps {
     userType: "secondary" | "university";
 }
 
-export default function Sentiment({ accessToken, screenNumber, onNext, onBack, userType }: SentimentProps) {
+export default function Sentiment({ accessToken, screenNumber, onNext, userType }: SentimentProps) {
     const [picked, setPicked] = useState<string | null>(null);
-    const [submitting, setSubmitting] = useState(false);
+    const { reply, say, advance } = useNarratorReply();
 
     const handlePick = (value: string) => {
-        if (submitting) return;
-        setSubmitting(true);
+        if (picked) return;
         setPicked(value);
         const payload = { screen: screenNumber, education_sentiment: value };
         const save = userType === "secondary"
             ? saveSecondaryOnboarding(payload, accessToken)
             : saveUniversityOnboarding(payload, accessToken);
         save.catch((err) => console.error("Failed to save sentiment:", err));
-        setTimeout(() => onNext({ educationSentiment: value }), 900);
+        const response = SENTIMENT_OPTIONS.find((o) => o.value === value)?.response ?? "Thanks for being honest.";
+        say(response, () => onNext({ educationSentiment: value }));
     };
-
-    const response = SENTIMENT_OPTIONS.find((o) => o.value === picked)?.response;
 
     return (
         <div className="space-y-6">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                Real talk — is school actually worth it?
-            </h1>
+            <NarratorSays>Real talk: is school actually worth it?</NarratorSays>
 
-            <div className="grid gap-2.5 text-left">
-                {SENTIMENT_OPTIONS.map((opt) => (
-                    <button
+            <div className="grid gap-2.5">
+                {SENTIMENT_OPTIONS.map((opt, i) => (
+                    <StoryChoice
                         key={opt.value}
                         onClick={() => handlePick(opt.value)}
-                        disabled={submitting}
-                        className={`p-4 rounded-xl border text-sm font-medium hover-elevate active-elevate-2 disabled:opacity-60 ${
-                            picked === opt.value ? "border-primary bg-primary/5" : "border-border bg-card"
-                        }`}
+                        disabled={picked !== null}
+                        selected={picked === opt.value}
+                        delay={0.3 + i * 0.07}
                     >
                         {opt.label}
-                    </button>
+                    </StoryChoice>
                 ))}
             </div>
 
-            <p className="text-xs text-muted-foreground">
-                Your answer is completely anonymous. We genuinely want to know.
-            </p>
+            <StoryRise delay={0.6}>
+                <p className="text-xs text-muted-foreground">
+                    Your answer is completely anonymous. We genuinely want to know.
+                </p>
+            </StoryRise>
 
-            {response && <p className="text-primary font-medium fade-in">{response}</p>}
-
-            <button onClick={onBack} disabled={submitting} className="text-sm text-muted-foreground hover:text-foreground">
-                Back
-            </button>
+            {reply && <NarratorReply text={reply} onContinue={advance} />}
         </div>
     );
 }

@@ -19,6 +19,9 @@ import {
     PRICING_TBD,
     TBD_PRICING_NOTE,
 } from "@/lib/plans";
+import TechcessBot from "@/components/brand/TechcessBot";
+import { NarratorSays, StoryRise } from "@/components/story/Narrator";
+import JourneyReveal, { SECONDARY_JOURNEY } from "@/components/story/JourneyReveal";
 import { ScreenProps } from "../utils";
 
 export default function Paywall({ accessToken, collected }: ScreenProps) {
@@ -152,29 +155,55 @@ export default function Paywall({ accessToken, collected }: ScreenProps) {
         }
     };
 
+    const name = collected.fullName?.trim();
+
     if (checkingMembership) {
-        return <Loader2 className="w-6 h-6 animate-spin mx-auto text-muted-foreground" />;
+        return (
+            <div className="flex justify-center">
+                <TechcessBot mood="thinking" size={64} title="Loading" />
+            </div>
+        );
     }
 
     if (isMember) {
         return (
-            <div className="space-y-8">
-                <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                    You're all set{ownerName ? ` — ${ownerName} has got you covered.` : "."}
-                </h1>
-                <Button size="lg" onClick={handleMemberContinue} disabled={payingOrSkipping} className="w-full gap-2">
-                    {pending === "member" && <Loader2 className="w-4 h-4 animate-spin" />}
-                    Let's go →
-                </Button>
+            <div className="space-y-6">
+                <NarratorSays mood="happy">
+                    You're all set{name ? `, ${name}` : ""}.{ownerName ? ` ${ownerName} has got you covered.` : ""} Here's how we'll do this.
+                </NarratorSays>
+                <StoryRise delay={0.2}>
+                    <JourneyReveal stops={SECONDARY_JOURNEY} />
+                </StoryRise>
+                <StoryRise delay={2}>
+                    <Button size="lg" onClick={handleMemberContinue} disabled={payingOrSkipping} className="w-full gap-2 rounded-full">
+                        {pending === "member" && <Loader2 className="w-4 h-4 animate-spin" />}
+                        Let's go
+                    </Button>
+                </StoryRise>
             </div>
         );
     }
 
     return (
         <div className="space-y-6">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                {collected.fullName ? `${collected.fullName}, you're ready.` : "You're ready."} Let's get you in.
-            </h1>
+            <NarratorSays mood="happy">
+                {name ? `${name}, you're ready.` : "You're ready."} Here's how we'll do this.
+            </NarratorSays>
+
+            <StoryRise delay={0.2}>
+                <JourneyReveal stops={SECONDARY_JOURNEY} />
+            </StoryRise>
+
+            <StoryRise delay={2} className="space-y-3">
+                <p className="text-sm text-muted-foreground">First stop: Number Bases. It's free.</p>
+                <Button size="lg" onClick={handleFreeChapter} disabled={payingOrSkipping} className="w-full gap-2 rounded-full">
+                    {pending === "free" && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Start my first lesson
+                </Button>
+            </StoryRise>
+
+            <StoryRise delay={2.3} className="space-y-6 pt-4 border-t border-border">
+            <h2 className="font-display text-lg font-semibold">Want everything unlocked?</h2>
 
             <div className="grid grid-cols-2 gap-2.5">
                 {PLANS.map((source) => {
@@ -235,9 +264,10 @@ export default function Paywall({ accessToken, collected }: ScreenProps) {
 
             <Button
                 size="lg"
+                variant="outline"
                 onClick={handlePay}
                 disabled={PRICING_TBD || payingOrSkipping}
-                className="w-full gap-2"
+                className="w-full gap-2 rounded-full"
             >
                 {PRICING_TBD ? (
                     <>
@@ -263,7 +293,7 @@ export default function Paywall({ accessToken, collected }: ScreenProps) {
                 </button>
             )}
 
-            <div className="space-y-3 pt-2 border-t border-border">
+            <div className="space-y-3">
                 {!promoOpen ? (
                     <button
                         onClick={() => setPromoOpen(true)}
@@ -295,16 +325,8 @@ export default function Paywall({ accessToken, collected }: ScreenProps) {
                     </form>
                 )}
                 {promoError && <p className="text-sm text-red-700 dark:text-red-400">{promoError}</p>}
-
-                <button
-                    onClick={handleFreeChapter}
-                    disabled={payingOrSkipping}
-                    className="flex items-center justify-center gap-2 w-full text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
-                >
-                    {pending === "free" && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    Start with the free chapter first →
-                </button>
             </div>
+            </StoryRise>
         </div>
     );
 }

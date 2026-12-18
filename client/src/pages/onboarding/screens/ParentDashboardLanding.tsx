@@ -4,9 +4,10 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { completeOnboarding } from "@/lib/api";
 import { useUserProfile } from "@/hooks/use-user-profile";
+import { NarratorSays, StoryRise } from "@/components/story/Narrator";
 import { ScreenProps } from "../utils";
 
-export default function ParentDashboardLanding({ accessToken }: ScreenProps) {
+export default function ParentDashboardLanding({ accessToken, collected }: ScreenProps) {
     const [, navigate] = useLocation();
     const { refresh: refreshProfile } = useUserProfile();
     const [submitting, setSubmitting] = useState(false);
@@ -24,18 +25,19 @@ export default function ParentDashboardLanding({ accessToken }: ScreenProps) {
         }
     };
 
+    const name = collected.fullName?.trim();
+
     return (
         <div className="space-y-8">
-            <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight leading-tight">
-                You're set up.
-            </h1>
-            <p className="text-muted-foreground">
-                Once your child links you, you'll see their progress here.
-            </p>
-            <Button size="lg" onClick={handleContinue} disabled={submitting} className="w-full gap-2">
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Go to dashboard
-            </Button>
+            <NarratorSays mood="happy">
+                You're set up{name ? `, ${name}` : ""}. Once your child links you, I'll show you how they're doing here.
+            </NarratorSays>
+            <StoryRise delay={0.4}>
+                <Button size="lg" onClick={handleContinue} disabled={submitting} className="w-full gap-2 rounded-full">
+                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Go to dashboard
+                </Button>
+            </StoryRise>
         </div>
     );
 }

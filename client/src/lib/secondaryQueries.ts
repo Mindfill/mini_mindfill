@@ -13,11 +13,15 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import {
     fetchChapters,
     fetchChapterToc,
+    fetchExamCatalog,
+    fetchExamHistory,
+    fetchExamQuiz,
     fetchPracticeHistory,
     fetchPracticeQuiz,
     fetchSubjects,
     fetchSubsection,
     type ClassLevel,
+    type ExamQuiz,
     type PracticeQuiz,
 } from "./secondaryApi";
 
@@ -31,6 +35,9 @@ export const secondaryKeys = {
     dashboard: () => ["secondary", "dashboard"] as const,
     practiceHistory: () => ["secondary", "practice", "history"] as const,
     practiceQuiz: (quizId: string) => ["secondary", "practice", "quiz", quizId] as const,
+    examCatalog: () => ["secondary", "exam", "catalog"] as const,
+    examHistory: () => ["secondary", "exam", "history"] as const,
+    examQuiz: (quizId: string) => ["secondary", "exam", "quiz", quizId] as const,
 };
 
 // Navigation data shows cached immediately and refreshes behind the scenes.
@@ -86,6 +93,26 @@ export const usePracticeQuiz = (quizId: string, token: string) =>
     useQuery({
         queryKey: secondaryKeys.practiceQuiz(quizId),
         queryFn: () => fetchPracticeQuiz(quizId, token).then(stampReceived),
+        staleTime: 30_000,
+        gcTime: 10 * 60_000,
+        refetchOnWindowFocus: false,
+        retry: (count: number, err: unknown) => count < 1 && !(err instanceof Error && "status" in err && [403, 404].includes((err as { status: number }).status)),
+    });
+
+export const useExamCatalog = (token: string) =>
+    useQuery({ queryKey: secondaryKeys.examCatalog(), queryFn: () => fetchExamCatalog(token), ...NAV_OPTIONS });
+
+export const useExamHistory = (token: string) =>
+    useQuery({ queryKey: secondaryKeys.examHistory(), queryFn: () => fetchExamHistory(token), ...NAV_OPTIONS });
+
+export const stampExamReceived = (quiz: ExamQuiz): ExamQuiz => ({ ...quiz, received_at: Date.now() });
+
+/** Like usePracticeQuiz: the runner owns the state once open (it polls by
+ *  itself while slots fill and writes back into this cache). */
+export const useExamQuiz = (quizId: string, token: string) =>
+    useQuery({
+        queryKey: secondaryKeys.examQuiz(quizId),
+        queryFn: () => fetchExamQuiz(quizId, token).then(stampExamReceived),
         staleTime: 30_000,
         gcTime: 10 * 60_000,
         refetchOnWindowFocus: false,

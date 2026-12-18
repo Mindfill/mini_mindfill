@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserProfile } from "@/hooks/use-user-profile";
 import { UserType } from "@/lib/api";
+import TechcessBot from "@/components/brand/TechcessBot";
 import OnboardingShell from "./OnboardingShell";
 import { OnboardingAnswers } from "./utils";
 
@@ -88,7 +89,7 @@ export default function Onboarding() {
     if (authLoading || !session || profileLoading || step === null || onboardingCompleted) {
         return (
             <div className="min-h-[100dvh] w-full flex items-center justify-center bg-background">
-                <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                <TechcessBot mood="thinking" size={72} title="Loading" />
             </div>
         );
     }

@@ -6,6 +6,19 @@ import { ProgressBar } from "@/components/secondary/ProgressBar";
 import { Lock, CheckCircle2, Sparkles, ChevronRight, Clock } from "lucide-react";
 import { CLASS_LEVELS, type ChapterSummary, type ClassLevel, type SubjectSummary } from "@/lib/secondaryApi";
 import { useChapters, useSubjects } from "@/lib/secondaryQueries";
+import SpotlightTour, { type TourStop } from "@/components/story/SpotlightTour";
+
+/** First visit only: what this page is for, in Techcess's words. */
+const LEARN_TOUR: TourStop[] = [
+    {
+        target: "learn-class",
+        text: "Every class is open to you. Peek ahead to SS3 or go back over SS1 whenever you like.",
+    },
+    {
+        target: "learn-subjects",
+        text: "Each subject is a path of chapters, and each chapter is short lessons where I teach you one idea at a time. Your progress fills in here.",
+    },
+];
 
 /**
  * /secondary/learn[?class=SS2] → SS1/SS2/SS3 tabs → that class's subjects
@@ -60,7 +73,7 @@ function SubjectList({ accessToken }: { accessToken: string }) {
                     <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">Subjects</h1>
                     <p className="text-muted-foreground mt-2">Pick a class, then a subject.</p>
                 </div>
-                <div className="inline-flex glass-chip rounded-full p-1" role="tablist" aria-label="Class">
+                <div className="inline-flex glass-chip rounded-full p-1" role="tablist" aria-label="Class" data-tour="learn-class">
                     {CLASS_LEVELS.map((level) => (
                         <button
                             key={level}
@@ -78,6 +91,7 @@ function SubjectList({ accessToken }: { accessToken: string }) {
                     ))}
                 </div>
             </header>
+            <SpotlightTour id="learn" stops={LEARN_TOUR} />
             {subjects.length === 0 ? (
                 <div className={`glass-panel rounded-2xl p-8 text-center space-y-4 ${isPlaceholderData ? "opacity-60" : ""}`}>
                     <p className="text-muted-foreground">{activeClass ?? "These"} lessons are on the way — check back soon.</p>
@@ -90,7 +104,7 @@ function SubjectList({ accessToken }: { accessToken: string }) {
                     </button>
                 </div>
             ) : (
-                <div className={`grid sm:grid-cols-2 gap-4 ${isPlaceholderData ? "opacity-60" : ""}`} aria-busy={isPlaceholderData}>
+                <div className={`grid sm:grid-cols-2 gap-4 ${isPlaceholderData ? "opacity-60" : ""}`} aria-busy={isPlaceholderData} data-tour="learn-subjects">
                     {subjects.map((s, i) => (
                         <motion.button
                             key={s.subject_id}
