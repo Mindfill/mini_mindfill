@@ -27,9 +27,10 @@ import { buildHighlightMatcher, rehypeHighlightKeyTerms, type KeyTerm } from "@/
  * "$2, b, 18$" used to match as "$18," + space and lose their opening dollar,
  * which broke nearly every sequence question. So after the punctuation, a
  * digit, sign, backslash or lone variable letter means maths; a word means
- * money ("$25, which").
+ * money ("$25, which"). A letter with a subscript or power is maths too:
+ * "$21 f_e = 105$".
  */
-const CURRENCY_RE = /(^|[^\\$\w])\$(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?=[.,;:!?)]*(?:\s+[A-Za-z](?![,$])|\s*$)|[.,;:!?)]+\s+(?![\d\\(+\-−])(?![A-Za-z](?![A-Za-z])))/gm;
+const CURRENCY_RE = /(^|[^\\$\w])\$(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?=[.,;:!?)]*(?:\s+[A-Za-z](?![,$_^])|\s*$)|[.,;:!?)]+\s+(?![\d\\(+\-−])(?![A-Za-z](?![A-Za-z])))/gm;
 const CODE_RE = /(```[\s\S]*?```|`[^`\n]*`)/;
 
 function escapeCurrency(text: string): string {
