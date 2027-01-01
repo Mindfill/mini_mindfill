@@ -10,6 +10,7 @@ import { DyslexiaToggle } from "@/components/DyslexiaToggle";
 import { CreditsDisplay } from "@/components/CreditsDisplay";
 import mindfillLogo from "@/assets/mindfill.png";
 import { warmAppRoutes } from "@/lib/appShell";
+import { EXAM_PREP_ENABLED } from "@/lib/features";
 import type { UserType, UserRole } from "@/lib/api";
 
 export type Variant = "university" | "secondary" | "parent" | "school_admin";
@@ -51,7 +52,9 @@ const NAV_ITEMS_BY_VARIANT: Record<Variant, SidebarNavItem[]> = {
         { icon: <Home className="w-5 h-5" />, label: "Home", key: "home", path: "/secondary/dashboard" },
         { icon: <GraduationCap className="w-5 h-5" />, label: "Learn", key: "learn", path: "/secondary/learn" },
         { icon: <ListChecks className="w-5 h-5" />, label: "Practice", key: "practice", path: "/secondary/practice" },
-        { icon: <Target className="w-5 h-5" />, label: "Exam Prep", key: "exam", path: "/secondary/exam-prep" },
+        ...(EXAM_PREP_ENABLED
+            ? [{ icon: <Target className="w-5 h-5" />, label: "Exam Prep", key: "exam" as const, path: "/secondary/exam-prep" }]
+            : []),
     ],
     parent: [
         { icon: <Home className="w-5 h-5" />, label: "Home", key: "home", path: "/parent/dashboard" },

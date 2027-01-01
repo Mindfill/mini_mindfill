@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { EXAM_PREP_ENABLED } from "@/lib/features";
 
 export interface JourneyStop {
     title: string;
@@ -8,7 +9,9 @@ export interface JourneyStop {
 export const SECONDARY_JOURNEY: [JourneyStop, JourneyStop, JourneyStop] = [
     { title: "Learn", sub: "lessons that talk back" },
     { title: "Practice", sub: "lock it in, your pace" },
-    { title: "Exam Prep", sub: "JAMB & WAEC, fresh sets" },
+    EXAM_PREP_ENABLED
+        ? { title: "Exam Prep", sub: "JAMB & WAEC, fresh sets" }
+        : { title: "Progress", sub: "streaks and strong spots" },
 ];
 
 export const UNIVERSITY_JOURNEY: [JourneyStop, JourneyStop, JourneyStop] = [

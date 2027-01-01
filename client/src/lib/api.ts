@@ -1761,16 +1761,37 @@ export interface CurriculumVisual {
     last_rendered_at: string | null;
 }
 
-/** GET /admin/curriculum/visuals — every authored visual, in lesson order. */
-export async function fetchCurriculumVisuals(accessToken: string): Promise<CurriculumVisual[]> {
-    const res = await fetch(`${BACKEND_URL}/admin/curriculum/visuals`, {
+export interface CurriculumVisualsPage {
+    visuals: CurriculumVisual[];
+    /** How many visuals matching the filters come before this page. */
+    start: number;
+    /** Positions of the first and last visual, to page from. Null when empty. */
+    first_pos: number | null;
+    last_pos: number | null;
+    /** Per status within the chosen chapter, whatever the status filter. */
+    counts: Record<VisualApprovalStatus, number>;
+    chapters: { id: string; subject: string; number: number | null; title: string | null }[];
+}
+
+/** GET /admin/curriculum/visuals — one page of authored visuals, in lesson
+ * order. Pass `after` a page's last_pos for the next one, `before` its
+ * first_pos for the previous one. */
+export async function fetchCurriculumVisuals(
+    accessToken: string,
+    query: { chapterId?: string; status?: VisualApprovalStatus; after?: number; before?: number },
+): Promise<CurriculumVisualsPage> {
+    const qs = new URLSearchParams();
+    if (query.chapterId) qs.set("chapter_id", query.chapterId);
+    if (query.status) qs.set("status", query.status);
+    if (query.after !== undefined) qs.set("after", String(query.after));
+    if (query.before !== undefined) qs.set("before", String(query.before));
+    const res = await fetch(`${BACKEND_URL}/admin/curriculum/visuals?${qs.toString()}`, {
         headers: authHeaders(accessToken),
     });
     if (!res.ok) {
         throw new Error(`Failed to load visuals: ${res.status} — ${await parseErrorDetail(res)}`);
     }
-    const data = await res.json();
-    return Array.isArray(data?.visuals) ? data.visuals : [];
+    return res.json();
 }
 
 /** GET /admin/curriculum/visuals/status — poll while render_status is "rendering". */
