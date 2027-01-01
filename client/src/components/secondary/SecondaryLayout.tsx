@@ -7,6 +7,7 @@ import AppSidebar from "@/components/sidebar/AppSidebar";
 import AnimatedGradientBg from "@/components/ui/animated-gradient-bg";
 import TechcessLoader from "@/components/brand/TechcessLoader";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { EXAM_PREP_ENABLED } from "@/lib/features";
 import { ShellContext } from "./SecondaryShell";
 
 const loadDashboard = () => import("@/pages/dashboard-secondary");
@@ -67,7 +68,7 @@ export default function SecondaryLayout() {
             loadChapter();
             loadSubsection();
             loadPractice();
-            loadExamPrep();
+            if (EXAM_PREP_ENABLED) loadExamPrep();
         });
     }, [userType]);
 
@@ -123,8 +124,8 @@ export default function SecondaryLayout() {
                                         <Route path="/secondary/diagnostic/:subsectionId" component={Diagnostic} />
                                         <Route path="/secondary/practice" component={Practice} />
                                         <Route path="/secondary/practice/:quizId" component={PracticeQuiz} />
-                                        <Route path="/secondary/exam-prep" component={ExamPrep} />
-                                        <Route path="/secondary/exam-prep/quiz/:quizId" component={ExamPrepQuiz} />
+                                        {EXAM_PREP_ENABLED && <Route path="/secondary/exam-prep" component={ExamPrep} />}
+                                        {EXAM_PREP_ENABLED && <Route path="/secondary/exam-prep/quiz/:quizId" component={ExamPrepQuiz} />}
                                         <Route component={NotFound} />
                                     </Switch>
                                 </motion.div>

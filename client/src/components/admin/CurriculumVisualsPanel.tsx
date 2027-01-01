@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GlassButton } from "@/components/ui/glass-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -6,7 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { VizVideo } from "@/components/chat/ChatContent";
 import {
     Loader2, Play, RefreshCw, CheckCircle2, EyeOff, Save, AlertTriangle, Film, Clapperboard, Copy, Code2,
-    ClipboardPaste,
+    ClipboardPaste, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import {
     AlertDialog,
@@ -30,6 +30,7 @@ import {
     reuseCurriculumVisuals,
     ingestCurriculumVisuals,
     type CurriculumVisual,
+    type CurriculumVisualsPage,
     type IngestResult,
     type IngestPlanVisual,
     type CurriculumVisualReuseResult,
@@ -96,10 +97,13 @@ function VisualCard({
     visual,
     accessToken,
     onChange,
+    onDirty,
 }: {
     visual: CurriculumVisual;
     accessToken: string;
     onChange: (next: CurriculumVisual) => void;
+    /** Reports unsaved edits, which leaving the page would throw away. */
+    onDirty: (key: string, dirty: boolean) => void;
 }) {
     const { toast } = useToast();
     const { ref, near } = useNearViewport<HTMLDivElement>();
@@ -130,6 +134,13 @@ function VisualCard({
     const rendering = visual.render_status === "rendering";
     const promptDirty = draft.trim() !== visual.prompt.trim();
     const codeDirty = codeDraft.trim() !== serverCode.trim();
+    const cardKey = keyOf(visual);
+    const dirty = promptDirty || codeDirty;
+    useEffect(() => {
+        if (!dirty) return;
+        onDirty(cardKey, true);
+        return () => onDirty(cardKey, false);
+    }, [dirty, cardKey, onDirty]);
     // What the next Render will actually send to the renderer.
     const usesOwnCode = serverCode.trim().length > 0;
 
@@ -655,22 +666,44 @@ function IngestDialog({
 
 export default function CurriculumVisualsPanel({ accessToken }: { accessToken: string }) {
     const { toast } = useToast();
-    const [visuals, setVisuals] = useState<CurriculumVisual[]>([]);
+    const [page, setPage] = useState<CurriculumVisualsPage | null>(null);
     const [loading, setLoading] = useState(true);
     const [chapterId, setChapterId] = useState<string>("all");
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-    const load = async () => {
+    // Only the newest request may land: switching filters quickly can bring
+    // the answers back out of order.
+    const latestLoad = useRef(0);
+    const load = async (cursor: { after?: number; before?: number } = {}) => {
+        const id = ++latestLoad.current;
         setLoading(true);
         try {
-            setVisuals(await fetchCurriculumVisuals(accessToken));
+            const next = await fetchCurriculumVisuals(accessToken, {
+                chapterId: chapterId === "all" ? undefined : chapterId,
+                status: statusFilter === "all" ? undefined : statusFilter,
+                ...cursor,
+            });
+            if (id === latestLoad.current) setPage(next);
         } catch (err) {
+            if (id !== latestLoad.current) return;
             console.error(err);
             toast({ variant: "destructive", title: "Couldn't load visuals" });
         } finally {
-            setLoading(false);
+            if (id === latestLoad.current) setLoading(false);
         }
     };
+    /** Loads again without losing the admin's place. */
+    const reload = () => load(page?.first_pos != null ? { after: page.first_pos - 1 } : {});
+
+    const [dirtyCards, setDirtyCards] = useState<Set<string>>(new Set());
+    const markDirty = useCallback((key: string, dirty: boolean) => {
+        setDirtyCards((prev) => {
+            const next = new Set(prev);
+            if (dirty) next.add(key);
+            else next.delete(key);
+            return next;
+        });
+    }, []);
 
     // Reuse runs in two steps: a dry run that writes nothing and lists what
     // would be adopted, then the real sweep once it's confirmed. One request
@@ -714,7 +747,7 @@ export default function CurriculumVisualsPanel({ accessToken }: { accessToken: s
                 title: `Reused ${result.applied} visual${result.applied === 1 ? "" : "s"}`,
                 description: "They keep the approval they had where they were first rendered.",
             });
-            await load();
+            await reload();
         } catch (err) {
             console.error(err);
             toast({ variant: "destructive", title: "Couldn't reuse visuals" });
@@ -726,55 +759,48 @@ export default function CurriculumVisualsPanel({ accessToken }: { accessToken: s
     useEffect(() => {
         load();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [chapterId, statusFilter]);
 
-    // Visuals changed since the filter was picked stay visible even if they no
-    // longer match it — otherwise a card vanishes the moment its render lands.
-    const [touched, setTouched] = useState<Set<string>>(new Set());
-    useEffect(() => setTouched(new Set()), [statusFilter, chapterId]);
+    // A changed visual stays on the page even if it no longer matches the
+    // filter — otherwise a card vanishes the moment its render lands.
+    const updateVisual = (next: CurriculumVisual) =>
+        setPage((prev) => {
+            const old = prev?.visuals.find((v) => keyOf(v) === keyOf(next));
+            if (!prev || !old) return prev;
+            const counts = { ...prev.counts };
+            counts[old.approval_status] -= 1;
+            counts[next.approval_status] += 1;
+            return { ...prev, counts, visuals: prev.visuals.map((v) => (v === old ? next : v)) };
+        });
 
-    const updateVisual = (next: CurriculumVisual) => {
-        setVisuals((prev) => prev.map((v) => (keyOf(v) === keyOf(next) ? next : v)));
-        setTouched((prev) => (prev.has(keyOf(next)) ? prev : new Set(prev).add(keyOf(next))));
-    };
+    const visuals = page?.visuals ?? [];
+    const chapters = (page?.chapters ?? []).map((c) => ({
+        id: c.id,
+        label: [c.subject, c.number !== null && `Ch ${String(c.number).padStart(2, "0")}`, c.title ?? "Untitled chapter"]
+            .filter(Boolean)
+            .join(" · "),
+    }));
+    const chapterLabel = new Map(chapters.map((c) => [c.id, c.label]));
+    const { pending = 0, rendered = 0, approved = 0 } = page?.counts ?? {};
+    const counts: Record<StatusFilter, number> = { all: pending + rendered + approved, pending, rendered, approved };
 
-    const chapters = useMemo(() => {
-        const seen = new Map<string, { id: string; label: string }>();
-        for (const v of visuals) {
-            if (v.chapter_id && !seen.has(v.chapter_id)) {
-                const num = v.chapter_number !== null ? `Ch ${String(v.chapter_number).padStart(2, "0")} · ` : "";
-                seen.set(v.chapter_id, { id: v.chapter_id, label: `${num}${v.chapter_title ?? "Untitled chapter"}` });
-            }
-        }
-        return Array.from(seen.values());
-    }, [visuals]);
-
-    const inChapter = useMemo(
-        () => (chapterId === "all" ? visuals : visuals.filter((v) => v.chapter_id === chapterId)),
-        [visuals, chapterId],
-    );
-
-    const counts = useMemo(() => {
-        const c = { all: inChapter.length, pending: 0, rendered: 0, approved: 0 };
-        for (const v of inChapter) c[v.approval_status] += 1;
-        return c;
-    }, [inChapter]);
-
-    const shown =
-        statusFilter === "all"
-            ? inChapter
-            : inChapter.filter((v) => v.approval_status === statusFilter || touched.has(keyOf(v)));
+    const first = (page?.start ?? 0) + 1;
+    const last = (page?.start ?? 0) + visuals.length;
+    // Visuals that left the filter on this page still count towards its range.
+    const total =
+        counts[statusFilter] +
+        (statusFilter === "all" ? 0 : visuals.filter((v) => v.approval_status !== statusFilter).length);
 
     // Group consecutive visuals by subsection (the list is already in lesson order).
     const groups = useMemo(() => {
         const out: { subsectionId: string; header: CurriculumVisual; items: CurriculumVisual[] }[] = [];
-        for (const v of shown) {
+        for (const v of page?.visuals ?? []) {
             const last = out[out.length - 1];
             if (last && last.subsectionId === v.subsection_id) last.items.push(v);
             else out.push({ subsectionId: v.subsection_id, header: v, items: [v] });
         }
         return out;
-    }, [shown]);
+    }, [page?.visuals]);
 
     const STATUS_TABS: { id: StatusFilter; label: string }[] = [
         { id: "all", label: "All" },
@@ -831,7 +857,7 @@ export default function CurriculumVisualsPanel({ accessToken }: { accessToken: s
                         </button>
                         <button
                             type="button"
-                            onClick={load}
+                            onClick={reload}
                             disabled={loading}
                             className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1.5 min-h-[44px]"
                         >
@@ -859,7 +885,9 @@ export default function CurriculumVisualsPanel({ accessToken }: { accessToken: s
 
             {loading ? (
                 <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-            ) : visuals.length === 0 ? (
+            ) : !page ? (
+                <p className="text-muted-foreground text-sm">Couldn't load visuals. Try Refresh.</p>
+            ) : counts.all === 0 && chapterId === "all" ? (
                 <p className="text-muted-foreground text-sm">No visuals yet — import a workbook with manim prompts first.</p>
             ) : groups.length === 0 ? (
                 <p className="text-muted-foreground text-sm">Nothing matches this filter.</p>
@@ -869,8 +897,7 @@ export default function CurriculumVisualsPanel({ accessToken }: { accessToken: s
                         <section key={g.subsectionId} className="space-y-3">
                             <div>
                                 <p className="text-xs text-muted-foreground uppercase tracking-wider">
-                                    {g.header.chapter_number !== null && `Ch ${String(g.header.chapter_number).padStart(2, "0")} · `}
-                                    {g.header.section_label ?? ""}
+                                    {[chapterLabel.get(g.header.chapter_id ?? ""), g.header.section_label].filter(Boolean).join(" · ")}
                                 </p>
                                 <h4 className="font-semibold">
                                     {g.header.subsection_title ?? g.header.subsection_slug}
@@ -880,10 +907,33 @@ export default function CurriculumVisualsPanel({ accessToken }: { accessToken: s
                                 </h4>
                             </div>
                             {g.items.map((v) => (
-                                <VisualCard key={keyOf(v)} visual={v} accessToken={accessToken} onChange={updateVisual} />
+                                <VisualCard key={keyOf(v)} visual={v} accessToken={accessToken} onChange={updateVisual} onDirty={markDirty} />
                             ))}
                         </section>
                     ))}
+
+                    <nav aria-label="Visuals pages" className="flex flex-wrap items-center justify-between gap-3">
+                        <GlassButton
+                            size="sm"
+                            onClick={() => load({ before: page.first_pos ?? undefined })}
+                            disabled={first <= 1 || dirtyCards.size > 0}
+                            contentClassName="flex items-center gap-1.5"
+                        >
+                            <ChevronLeft className="w-3.5 h-3.5" /> Previous
+                        </GlassButton>
+                        <p className="text-sm text-muted-foreground tabular-nums">{first}–{last} of {total}</p>
+                        <GlassButton
+                            size="sm"
+                            onClick={() => load({ after: page.last_pos ?? undefined })}
+                            disabled={last >= total || dirtyCards.size > 0}
+                            contentClassName="flex items-center gap-1.5"
+                        >
+                            Next <ChevronRight className="w-3.5 h-3.5" />
+                        </GlassButton>
+                        {dirtyCards.size > 0 && (
+                            <p className="w-full text-xs text-muted-foreground">Save or discard your edits before changing page.</p>
+                        )}
+                    </nav>
                 </div>
             )}
 
@@ -891,7 +941,7 @@ export default function CurriculumVisualsPanel({ accessToken }: { accessToken: s
                 accessToken={accessToken}
                 open={ingestOpen}
                 onOpenChange={setIngestOpen}
-                onApplied={load}
+                onApplied={reload}
             />
 
             <AlertDialog open={reusePlan !== null} onOpenChange={(open) => !open && setReusePlan(null)}>
